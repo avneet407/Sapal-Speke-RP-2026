@@ -656,6 +656,19 @@ def _dispatch_queued(
                 error,
             )
             if error.submission_uncertain:
+                # Stop this batch (EBI is struggling), but return the jobs not yet
+                # tried to the queue: left as SUBMITTING they would later count as
+                # failed submission attempts without ever having been sent
+                unsent_ids = [unsent["id"] for unsent, _, _ in queued_jobs[index + 1 :]]
+                if unsent_ids:
+                    with _database(db_path) as connection:
+                        connection.executemany(
+                            """
+                            UPDATE jobs SET status = 'QUEUED', updated_at = ?
+                            WHERE id = ? AND status = 'SUBMITTING'
+                            """,
+                            [(_utc_now(), job_pk) for job_pk in unsent_ids],
+                        )
                 break
             continue
 
