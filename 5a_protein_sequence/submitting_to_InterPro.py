@@ -10,8 +10,9 @@ needs to be copied or reparsed:
     python 5a_protein_sequence/submitting_to_InterPro.py export --gene MEF2C
     python 5a_protein_sequence/submitting_to_InterPro.py export
 
-Running without a subcommand starts an interactive prompt for submit, check,
-and export operations. Exports are saved automatically in
+Running without a subcommand starts an interactive prompt for submit, all,
+check, and export operations ("all" submits every gene passing the gene CPM and
+isoform share filters, via pipeline_submit.py --all-genes). Exports are saved automatically in
 5a_protein_sequence/CSV as four linked tables, named
 interproscan_<gene|all_genes>_{proteins,matches,signatures,entries}.csv
 (see "Condensed CSV export" below; read_condensed_export joins them back).
@@ -1936,14 +1937,31 @@ def _interactive_input(prompt: str) -> str | None:
 
 
 def _run_interactive() -> int:
-    print("InterProScan workflow: submit sequences, check jobs, or export annotations.")
+    print(
+        "InterProScan workflow: submit sequences, submit all filtered genes, check jobs, "
+        "or export annotations."
+    )
     while True:
-        command = _interactive_input("Action [submit/check/export, or q to quit]: ")
+        command = _interactive_input("Action [submit/all/check/export, or q to quit]: ")
         if command is None or command.casefold() in {"", "q", "quit", "exit"}:
             return 0
         command = command.casefold()
-        if command not in {"submit", "check", "export"}:
-            print("Choose submit, check, export, or q to quit.")
+        if command not in {"submit", "all", "check", "export"}:
+            print("Choose submit, all, check, export, or q to quit.")
+            continue
+
+        if command == "all":
+            # Imported here: pipeline_submit itself imports this module
+            import pipeline_submit
+
+            pipeline_submit.main(["--all-genes", "--dry-run"])
+            confirm = _interactive_input("Submit these proteins? [y/N]: ")
+            if confirm is None:
+                return 0
+            if confirm.casefold() in {"y", "yes"}:
+                result = pipeline_submit.main(["--all-genes"])
+                if result:
+                    return result
             continue
 
         command_args = [command]
