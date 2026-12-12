@@ -10,8 +10,9 @@ needs to be copied or reparsed:
     python 5a_protein_sequence/submitting_to_InterPro.py export --gene MEF2C
     python 5a_protein_sequence/submitting_to_InterPro.py export
 
-Running without a subcommand starts an interactive prompt for submit, check,
-and export operations. Exports are saved automatically in
+Running without a subcommand starts an interactive prompt for submit, all,
+check, and export operations ("all" submits every gene passing the gene CPM and
+isoform share filters, via pipeline_submit.py --all-genes). Exports are saved automatically in
 5a_protein_sequence/CSV as four linked tables, named
 interproscan_<gene|all_genes>_{proteins,matches,signatures,entries}.csv
 (see "Condensed CSV export" below; read_condensed_export joins them back).
@@ -82,6 +83,9 @@ class InterProConfig:
     retry_attempts: int = 3
     retry_backoff_seconds: float = 2.0
     stale_submission_seconds: float = 300.0
+    # A SUBMISSION_UNKNOWN job (no job ID came back, e.g. EBI dropped the connection)
+    # is re-queued automatically until it has been tried this many times, then FAILED
+    max_submission_attempts: int = 3
 
     def __post_init__(self) -> None:
         if not 1 <= self.max_active_jobs <= API_MAX_JOBS:
@@ -94,6 +98,8 @@ class InterProConfig:
             raise ValueError("request_timeout_seconds must be positive")
         if self.retry_attempts < 1:
             raise ValueError("retry_attempts must be at least 1")
+        if self.max_submission_attempts < 1:
+            raise ValueError("max_submission_attempts must be at least 1")
         if self.retry_backoff_seconds < 0 or self.stale_submission_seconds <= 0:
             raise ValueError("retry_backoff_seconds must be non-negative and stale timeout positive")
 
@@ -516,6 +522,55 @@ def submit_sequences(
     }
 
 
+def _requeue_unknown_submissions(
+    connection: sqlite3.Connection, config: InterProConfig
+) -> None:
+    """Put SUBMISSION_UNKNOWN jobs back in the queue, or fail them after too many tries.
+
+    These jobs never got a job ID, so their results could never be collected even
+    if EBI did accept them; sending them again at worst duplicates a job on EBI's
+    side. Left alone they count as active and would block every later batch.
+    """
+    now = _utc_now()
+    unknown = connection.execute(
+        "SELECT id, attempt FROM jobs WHERE status = 'SUBMISSION_UNKNOWN' ORDER BY id"
+    ).fetchall()
+    for job in unknown:
+        if int(job["attempt"]) < config.max_submission_attempts:
+            connection.execute(
+                """
+                UPDATE jobs SET status = 'QUEUED', attempt = attempt + 1,
+                    updated_at = ?, error = NULL WHERE id = ?
+                """,
+                (now, job["id"]),
+            )
+            LOGGER.warning(
+                "Job %s had no confirmed submission; re-queued (attempt %d of %d)",
+                job["id"],
+                int(job["attempt"]) + 1,
+                config.max_submission_attempts,
+            )
+        else:
+            connection.execute(
+                """
+                UPDATE jobs SET status = 'FAILED', updated_at = ?, completed_at = ?,
+                    error = ? WHERE id = ?
+                """,
+                (
+                    now,
+                    now,
+                    f"No confirmed submission after {config.max_submission_attempts} attempts",
+                    job["id"],
+                ),
+            )
+            LOGGER.error(
+                "Job %s gave up after %d submission attempts; marked FAILED "
+                "(retry with --retry-failed)",
+                job["id"],
+                config.max_submission_attempts,
+            )
+
+
 def _dispatch_queued(
     db_path: str | Path,
     config: InterProConfig,
@@ -525,6 +580,7 @@ def _dispatch_queued(
     initialize_database(db_path)
     with _database(db_path) as connection:
         connection.execute("BEGIN IMMEDIATE")
+        _requeue_unknown_submissions(connection, config)
         if _active_job_count(connection):
             return []
         rows = connection.execute(
@@ -601,6 +657,19 @@ def _dispatch_queued(
                 error,
             )
             if error.submission_uncertain:
+                # Stop this batch (EBI is struggling), but return the jobs not yet
+                # tried to the queue: left as SUBMITTING they would later count as
+                # failed submission attempts without ever having been sent
+                unsent_ids = [unsent["id"] for unsent, _, _ in queued_jobs[index + 1 :]]
+                if unsent_ids:
+                    with _database(db_path) as connection:
+                        connection.executemany(
+                            """
+                            UPDATE jobs SET status = 'QUEUED', updated_at = ?
+                            WHERE id = ? AND status = 'SUBMITTING'
+                            """,
+                            [(_utc_now(), job_pk) for job_pk in unsent_ids],
+                        )
                 break
             continue
 
@@ -1271,12 +1340,9 @@ def check_jobs(
                     "SELECT COUNT(*) FROM jobs WHERE status IN ('SUBMISSION_UNKNOWN', 'SUBMITTING')"
                 ).fetchone()[0]
             )
-        if checkable == 0 and queued == 0:
-            if unknown_submissions:
-                LOGGER.error(
-                    "%d submission(s) have no confirmed job ID; inspect the database before retrying.",
-                    unknown_submissions,
-                )
+        # Unconfirmed submissions are re-queued (or failed, after max_submission_attempts)
+        # on the next pass, so keep watching while any remain
+        if checkable == 0 and queued == 0 and unknown_submissions == 0:
             stop_event.set()
             return counts
         if not stop_prompt_started:
@@ -1871,14 +1937,31 @@ def _interactive_input(prompt: str) -> str | None:
 
 
 def _run_interactive() -> int:
-    print("InterProScan workflow: submit sequences, check jobs, or export annotations.")
+    print(
+        "InterProScan workflow: submit sequences, submit all filtered genes, check jobs, "
+        "or export annotations."
+    )
     while True:
-        command = _interactive_input("Action [submit/check/export, or q to quit]: ")
+        command = _interactive_input("Action [submit/all/check/export, or q to quit]: ")
         if command is None or command.casefold() in {"", "q", "quit", "exit"}:
             return 0
         command = command.casefold()
-        if command not in {"submit", "check", "export"}:
-            print("Choose submit, check, export, or q to quit.")
+        if command not in {"submit", "all", "check", "export"}:
+            print("Choose submit, all, check, export, or q to quit.")
+            continue
+
+        if command == "all":
+            # Imported here: pipeline_submit itself imports this module
+            import pipeline_submit
+
+            pipeline_submit.main(["--all-genes", "--dry-run"])
+            confirm = _interactive_input("Submit these proteins? [y/N]: ")
+            if confirm is None:
+                return 0
+            if confirm.casefold() in {"y", "yes"}:
+                result = pipeline_submit.main(["--all-genes"])
+                if result:
+                    return result
             continue
 
         command_args = [command]

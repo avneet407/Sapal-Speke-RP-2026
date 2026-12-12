@@ -1,0 +1,380 @@
+% =====================================================================
+% Protein domain annotation (InterProScan) and transcription-factor evidence
+% Paste into the report body, or \input{interpro_tf_section} from main.tex.
+% Preamble needs:
+%   \usepackage{booktabs}
+%   \usepackage{tabularx}
+%   \usepackage{array}
+% Numbers come from 5a_protein_sequence/CSV/interproscan_all_genes_*.csv and
+% 6_overall_analysis/CSV/tf_evidence_*.csv (investigate_TFs.py).
+% =====================================================================
+
+\providecommand{\gene}[1]{\textit{#1}}
+
+\section{Protein domain annotation and transcription-factor evidence}
+\label{sec:interpro}
+
+\subsection{How protein domains are predicted}
+\label{sec:interpro-methods}
+
+The protein sequence encoded by each isoform's coding sequence was scanned with
+InterProScan (version 6.0.3; InterPro release 111.0) through the EMBL-EBI REST
+service. InterProScan does not determine protein function experimentally. It
+compares each query sequence against libraries of predictive models, called
+\emph{signatures}, that were built from sets of related, already-characterised
+proteins. A match (a \emph{hit}) means that a stretch of the query resembles the
+proteins a signature was built from closely enough to pass that signature's
+curated score or $E$-value threshold. Each hit is reported with its start and end
+position on the query sequence. Domain annotations are therefore predictions by
+homology: they show that a region is \emph{related} to a known domain, not that the
+domain is folded or functional in the expressed protein.
+
+The member databases use several kinds of models (Table~\ref{tab:interpro-databases}):
+\begin{itemize}
+  \item \textbf{Profile hidden Markov models (HMMs)} hold the probability of each
+  amino acid, insertion and deletion at every position of an aligned protein family.
+  They are used by Pfam, SMART, PANTHER, PIRSF, NCBIfam, CATH-Gene3D, CATH-FunFam and
+  SUPERFAMILY. These databases differ in what one model represents: a single domain
+  (Pfam, SMART), a structural superfamily (CATH-Gene3D, SUPERFAMILY), a functional
+  subdivision of a superfamily (CATH-FunFam), or a whole-protein family or subfamily
+  (PANTHER, PIRSF).
+  \item \textbf{Position-specific scoring matrices}, searched with RPS-BLAST, are used
+  by the NCBI Conserved Domain Database (CDD). CDD includes very specific subfamily
+  models (for example the bHLH domain of NeuroD6).
+  \item \textbf{Generalised profiles and regular-expression patterns} (PROSITE). The
+  patterns describe short conserved sites such as an active site or a zinc-binding
+  motif.
+  \item \textbf{Fingerprints} (PRINTS) are groups of conserved motifs that must occur
+  together in order.
+  \item \textbf{Site rules} (PIRSR) predict individual functional residues.
+  \item \textbf{Sequence-feature predictors} do not describe homologous families:
+  MobiDB-lite (intrinsically disordered regions), Phobius (signal peptides and
+  transmembrane helices) and COILS (coiled coils).
+\end{itemize}
+
+\subsection{Signatures, entries and entry types}
+\label{sec:interpro-entries}
+
+Different member databases often model the same biological unit. For example, the
+homeodomain is described by Pfam \texttt{PF00046}, SMART \texttt{SM00389}, PROSITE
+\texttt{PS50071} and CDD \texttt{cd00086}. InterPro curators group signatures that
+describe the same thing into one InterPro \emph{entry} (here \texttt{IPR001356},
+``Homeodomain''). The entry gives the group a single name, description and set of
+annotations. A signature that has not been reviewed, or that does not match an
+existing entry well enough, remains \emph{unintegrated}: it is reported only with the
+member database's own name and description, and has no InterPro accession or GO terms.
+
+Every InterPro entry has a \emph{type}:
+\begin{itemize}
+  \item \textbf{Family}: proteins that share an evolutionary origin and usually a
+  function, matched along most of their length (for example ``ETS family'').
+  \item \textbf{Domain}: a distinct structural or functional unit that can occur in
+  different protein contexts (for example ``bHLH domain'').
+  \item \textbf{Homologous superfamily}: proteins whose structures show a common
+  ancestry even when their sequences have diverged. These come mainly from the
+  structure-based CATH-Gene3D and SUPERFAMILY models.
+  \item \textbf{Repeat}: a short unit that usually occurs several times in a protein.
+  \item \textbf{Site} (conserved, active, binding or post-translational modification
+  site): a few key residues, usually matched by PROSITE patterns.
+\end{itemize}
+Entries are linked in parent--child hierarchies (for instance, a specific subfamily
+under a broader family), so one region of a protein typically has several overlapping
+hits from different databases and levels of specificity.
+
+\subsection{Gene Ontology terms and pathways}
+\label{sec:interpro-go}
+
+The Gene Ontology (GO) is a controlled vocabulary for describing gene products in
+three independent aspects:
+\begin{itemize}
+  \item \emph{molecular function} (MF): the activity of the protein itself, for
+  example GO:0003700 ``DNA-binding transcription factor activity'';
+  \item \emph{biological process} (BP): the larger programme it contributes to, for
+  example GO:0006355 ``regulation of DNA-templated transcription'';
+  \item \emph{cellular component} (CC): where it acts, for example GO:0005634
+  ``nucleus''.
+\end{itemize}
+The terms form a directed acyclic graph from general to specific terms.
+
+InterPro attaches GO terms to entries through the manually curated InterPro2GO
+mapping. A term is assigned only when it is expected to be true of essentially every
+protein that matches the entry. Many entries therefore have no GO terms, either
+because their members differ in function or because the entry is too general. GO
+terms are never attached to unintegrated signatures.
+
+InterPro also cross-references entries to pathway databases (mainly Reactome). These
+cross-references are made at entry level and cover many species: one entry can list
+the same Reactome pathway for human, mouse, rat and others. They are best read as
+broad context rather than as statements about an individual protein.
+
+\subsection{The annotated data set}
+\label{sec:interpro-data}
+
+The proteins submitted came from 124 genes, covering 932 expressed transcripts
+(isoforms). Because several transcripts differ only in their untranslated regions or
+encode the same protein, these transcripts collapse to 618 distinct protein sequences
+of 7--2{,}377 amino acids. Each distinct sequence was scanned once and the result was
+shared by every transcript that encodes it. Of the 618 scans, 617 finished; one
+protein (two transcripts) failed and was not annotated.
+
+The results were exported as four linked tables:
+\begin{itemize}
+  \item \texttt{proteins}: one row per distinct sequence, with the gene, transcripts
+  and scan status;
+  \item \texttt{matches}: one row per hit, with its position, scores and $E$-values;
+  \item \texttt{signatures}: one row per member-database model, with its name and the
+  InterPro entry it is integrated into, if any;
+  \item \texttt{entries}: one row per InterPro entry, with its type, GO terms and
+  pathways.
+\end{itemize}
+
+In total there were 11{,}872 hits to 1{,}080 distinct signatures from 16 member
+databases (Table~\ref{tab:interpro-databases}), a median of 16 hits per protein; 595
+of the 617 annotated proteins had at least one hit. Of the 1{,}080 signatures, 571
+(53\%) were integrated into 408 InterPro entries. The entries comprised 205 domains,
+94 families, 83 homologous superfamilies, 10 repeats, 10 conserved sites, 3 active
+sites, 2 binding sites and 1 post-translational modification site. Overall, 5{,}643
+hits (48\%) mapped to an InterPro entry, and 516 proteins had at least one such hit.
+GO terms were attached to 150 of the 408 entries (100 distinct terms: 134
+molecular-function, 91 biological-process and 39 cellular-component assignments), and
+361 entries had pathway cross-references.
+
+\begin{table}[htbp]
+  \centering
+  \small
+  \caption{InterProScan member databases, the method each uses, what a match
+  represents, and the number of hits across all 618 proteins.}
+  \label{tab:interpro-databases}
+  \begin{tabularx}{\textwidth}{@{}l l X r@{}}
+    \toprule
+    Database & Method & A hit represents & Hits \\
+    \midrule
+    MobiDB-lite        & consensus disorder predictor & intrinsically disordered region & 2{,}278 \\
+    Pfam               & profile HMM            & protein domain or family                     & 1{,}291 \\
+    CATH-Gene3D        & profile HMM            & structural domain superfamily                & 1{,}089 \\
+    CATH-FunFam        & profile HMM            & functional family within a CATH superfamily  & 983 \\
+    SMART              & profile HMM            & domain (signalling, extracellular, chromatin) & 969 \\
+    Phobius            & HMM topology predictor & signal peptide / transmembrane topology      & 931 \\
+    SUPERFAMILY        & profile HMM            & SCOP structural superfamily                  & 828 \\
+    PROSITE profiles   & generalised profile    & protein domain                               & 807 \\
+    PIRSR              & site rule              & functional residues                          & 623 \\
+    CDD                & PSSM (RPS-BLAST)       & conserved domain, often subfamily-specific   & 556 \\
+    PRINTS             & motif fingerprint      & protein family                               & 535 \\
+    PANTHER            & profile HMM            & whole-protein family / subfamily             & 520 \\
+    COILS              & coiled-coil predictor  & coiled-coil region                           & 219 \\
+    PROSITE patterns   & regular expression     & short conserved site                         & 158 \\
+    PIRSF              & profile HMM            & whole-protein (homeomorphic) family          & 48 \\
+    NCBIfam            & profile HMM            & protein family                               & 37 \\
+    \midrule
+    Total              &                        &                                              & 11{,}872 \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\paragraph{Most frequent annotations.}
+The most common single feature was predicted disorder: MobiDB-lite found disordered
+regions in 449 proteins from 96 genes. Phobius predicted transmembrane or
+signal-peptide topology in 145 proteins (51 genes), and COILS predicted coiled coils
+in 120 proteins (27 genes). Among InterPro entries (Table~\ref{tab:interpro-top}),
+RNA-binding domains were the most widespread. The RNA recognition motif (RRM) and its
+superfamilies occurred in 18 genes (92--93 proteins), and the KH domain in 7 genes
+(30 proteins). These were followed by SH3 and immunoglobulin-like domains, and by the
+DNA-binding bHLH domain (4 genes, 21 proteins). Each domain was typically supported by
+several overlapping hits: a Pfam or SMART domain model, a PROSITE profile, a CDD
+model, and a broader CATH-Gene3D or SUPERFAMILY superfamily.
+
+\begin{table}[htbp]
+  \centering
+  \small
+  \caption{The InterPro entries found in the most genes. ``Proteins'' counts distinct
+  protein sequences.}
+  \label{tab:interpro-top}
+  \begin{tabular}{@{}l l l r r@{}}
+    \toprule
+    Entry & Name & Type & Genes & Proteins \\
+    \midrule
+    IPR000504 & RNA recognition motif domain             & Domain                 & 18 & 92 \\
+    IPR035979 & RNA-binding domain superfamily           & Homologous superfamily & 18 & 93 \\
+    IPR012677 & Nucleotide-binding $\alpha$/$\beta$ plait & Homologous superfamily & 18 & 93 \\
+    IPR004087 & KH domain                                & Domain                 & 7  & 30 \\
+    IPR013783 & Immunoglobulin-like fold                 & Homologous superfamily & 6  & 23 \\
+    IPR001452 & SH3 domain                               & Domain                 & 5  & 21 \\
+    IPR045071 & BBP-like                                 & Family                 & 5  & 18 \\
+    IPR011598 & bHLH domain                              & Domain                 & 4  & 21 \\
+    IPR027417 & P-loop NTPase                            & Homologous superfamily & 4  & 21 \\
+    IPR011993 & PH-like domain superfamily               & Homologous superfamily & 4  & 19 \\
+    IPR008145 & Guanylate kinase / Ca$^{2+}$ channel $\beta$ subunit & Domain     & 3  & 17 \\
+    IPR036388 & Winged helix-like DNA-binding superfamily & Homologous superfamily & 3  & 9 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\subsection{Identifying transcription-factor regions}
+\label{sec:tf-method}
+
+Proteins with transcription-factor (TF) activity were identified from the InterProScan
+hits. No single source of evidence is complete:
+\begin{itemize}
+  \item GO terms exist only for integrated entries;
+  \item some highly specific TF domain models (for example several CDD bHLH and HMG-box
+  subfamily models) are not integrated into InterPro;
+  \item some DNA-binding folds, such as the C2H2 zinc finger and the HMG box, also occur
+  in proteins that are not TFs.
+\end{itemize}
+Every hit was therefore placed in each of six evidence categories it satisfied
+(Table~\ref{tab:tf-categories}). The categories are ordered by how directly they imply
+DNA-binding TF activity. The hit's best category gives its confidence. A protein, an
+isoform and a gene are each given the confidence of their single most confident hit,
+and the category responsible is recorded with it, so every predicted TF can be traced
+to the evidence that supports it.
+
+TF DNA-binding domains (category 2) were taken from a curated list of InterPro entries
+and unintegrated CDD models. Overlapping calls of the same domain by different
+databases were merged into one region per protein. Isoforms were numbered within each
+gene by their mean percentage share of the gene's expression across the 45 adult
+samples (1 = highest share), as in the rest of this report.
+
+\begin{table}[htbp]
+  \centering
+  \small
+  \caption{Evidence categories used to identify transcription-factor regions, from most
+  to least confident.}
+  \label{tab:tf-categories}
+  \begin{tabularx}{\textwidth}{@{}c l l X@{}}
+    \toprule
+    Rank & Category & Confidence & Criterion \\
+    \midrule
+    1 & GO TF activity        & High   & The hit's InterPro entry is annotated with
+      DNA-binding transcription factor activity (GO:0003700, or its RNA polymerase II
+      children GO:0000981, GO:0001227, GO:0001228). \\
+    2 & TF DNA-binding domain & High   & The hit is a DNA-binding domain found only in TFs
+      (e.g.\ homeodomain, bHLH, bZIP, Ets, forkhead, MADS-box, CUT, IRF, COE, T-box,
+      nuclear receptor), including TF-specific CDD subfamily models of HMG boxes and
+      histone folds. \\
+    3 & TF family             & Medium & The hit places the protein in a named TF family
+      (InterPro Family entry, PANTHER, PIRSF or CATH-FunFam), or is a non-DNA-binding
+      domain specific to a TF family (e.g.\ the MiT/TFE N-terminal domain). \\
+    4 & DNA-binding fold      & Medium & A DNA-binding fold that also occurs outside TFs
+      (C2H2 zinc finger, HMG box, SAP motif, winged helix), or a DNA-binding structural
+      superfamily. \\
+    5 & GO DNA binding        & Low    & The entry carries DNA-binding or
+      transcription-regulation GO terms (e.g.\ GO:0003677, GO:0006355) but not TF
+      activity. \\
+    6 & Text match            & Low    & Only the signature or entry name mentions a TF term
+      (e.g.\ ``transcription factor'', ``homeobox''). ``Zinc finger'' alone is not
+      counted, because most zinc fingers in this data set bind RNA or protein. \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\subsection{Transcription-factor results}
+\label{sec:tf-results}
+
+Twenty of the 124 genes had at least one hit in a TF evidence category
+(Table~\ref{tab:tf-genes}); the other 104 had none.
+\begin{itemize}
+  \item \textbf{High confidence (15 genes).} Six genes reached category 1 (\gene{EBF1},
+  \gene{ELF1}, \gene{FOXP1}, \gene{IRF3}, \gene{MYRF}, \gene{NFYB}). Nine more reached
+  category 2 through a TF-specific DNA-binding domain (\gene{MEF2C}, \gene{MITF},
+  \gene{NEUROD6}, \gene{SATB2}, \gene{SIX3}, \gene{SOX5}, \gene{TCF4}, \gene{TCF7L2},
+  \gene{USF2}). Several of these lack category 1 only because their domain models,
+  such as the bHLH and HMG-box subfamily models in CDD, are not integrated into
+  InterPro or carry no TF-activity GO term.
+  \item \textbf{Medium confidence (3 genes).} \gene{FEZF2} was supported by C2H2 zinc
+  fingers and a C2H2 zinc-finger TF family. \gene{HNRNPU} (SAP motif) and \gene{RBM5}
+  (a C2H2 zinc finger) were supported only by DNA-binding folds that are also
+  common outside TFs.
+  \item \textbf{Low confidence (2 genes).} \gene{L3MBTL2} and \gene{RBL2} had only
+  transcription-regulation GO terms; both are chromatin or transcriptional regulators
+  rather than sequence-specific TFs.
+\end{itemize}
+
+At isoform level, 122 isoforms had high-confidence evidence, 24 medium and 19 low, and
+765 had none. The two transcripts of the failed protein were not scanned.
+
+\begin{table}[htbp]
+  \centering
+  \small
+  \caption{Genes with transcription-factor evidence, with their most confident evidence
+  category (Table~\ref{tab:tf-categories}). ``Isoforms'' gives the number of scanned
+  isoforms and, in brackets, the distinct proteins they encode. The last two columns
+  list the isoforms (numbered by expression share) that lack a TF DNA-binding domain,
+  and the TF DNA-binding domains found.}
+  \label{tab:tf-genes}
+  \begin{tabularx}{\textwidth}{@{}l c l c l X@{}}
+    \toprule
+    Gene & Rank & Confidence & Isoforms & Lacking TF DBD & TF DNA-binding domain(s) \\
+    \midrule
+    \gene{EBF1}    & 1 & High   & 8 (4)   & --        & COE DNA-binding \\
+    \gene{ELF1}    & 1 & High   & 4 (1)   & --        & Ets \\
+    \gene{FOXP1}   & 1 & High   & 3 (3)   & 2         & Forkhead \\
+    \gene{IRF3}    & 1 & High   & 13 (9)  & 3, 5, 9, 11 & IRF DNA-binding \\
+    \gene{MYRF}    & 1 & High   & 7 (7)   & 2, 5, 6, 7  & NDT80 DNA-binding \\
+    \gene{NFYB}    & 1 & High   & 9 (4)   & --        & NF-Y histone fold \\
+    \gene{MEF2C}   & 2 & High   & 13 (6)  & 1, 8, 12  & MADS-box \\
+    \gene{MITF}    & 2 & High   & 8 (5)   & --        & bHLH \\
+    \gene{NEUROD6} & 2 & High   & 6 (4)   & --        & bHLH \\
+    \gene{SATB2}   & 2 & High   & 14 (8)  & 14        & CUT-like, CUT, homeodomain \\
+    \gene{SIX3}    & 2 & High   & 8 (6)   & 5, 7      & SIX domain, homeodomain \\
+    \gene{SOX5}    & 2 & High   & 10 (7)  & 4         & HMG box (SOX) \\
+    \gene{TCF4}    & 2 & High   & 9 (7)   & --        & bHLH \\
+    \gene{TCF7L2}  & 2 & High   & 16 (16) & --        & HMG box (TCF/LEF) \\
+    \gene{USF2}    & 2 & High   & 9 (8)   & 2, 4, 6   & bHLH \\
+    \midrule
+    \gene{FEZF2}   & 3 & Medium & 12 (8)  & all       & -- (C2H2 zinc fingers, category 4) \\
+    \gene{HNRNPU}  & 4 & Medium & 4 (3)   & all       & -- (SAP motif) \\
+    \gene{RBM5}    & 4 & Medium & 9 (7)   & all       & -- (C2H2 zinc finger) \\
+    \gene{L3MBTL2} & 5 & Low    & 13 (8)  & all       & -- (MBT repeats) \\
+    \gene{RBL2}    & 5 & Low    & 7 (6)   & all       & -- \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\paragraph{Differences between isoforms.}
+In eight of the fifteen high-confidence genes, one or more isoforms encode a protein
+with no TF DNA-binding domain:
+\begin{itemize}
+  \item \gene{MEF2C} isoforms 1, 8 and 12 share a 102-residue protein with no InterPro
+  hits at all, whereas every other \gene{MEF2C} isoform keeps the N-terminal MADS-box
+  (residues 1--67).
+  \item \gene{FOXP1} isoform 2 (380 residues) lacks the forkhead domain present in
+  isoforms 1 and 3, but is still assigned to the FOXP family (category 3).
+  \item \gene{MYRF} isoforms 2, 5, 6 and 7 have no TF evidence at all.
+  \item Short isoforms of \gene{SOX5} (isoform 4, 103 residues), \gene{SATB2} (isoform
+  14, 128 residues), \gene{SIX3} (isoforms 5 and 7) and \gene{USF2} (isoforms 2, 4 and
+  6) also lack their DNA-binding domains.
+  \item \gene{IRF3} isoforms 3, 5, 9 and 11 lack the IRF DNA-binding domain. They are
+  nevertheless still category 1, because the IRF-3 regulatory domain they keep
+  (\texttt{IPR019471}) carries the TF-activity GO term.
+\end{itemize}
+Among isoforms that keep the DNA-binding domain, its position often shifts, which
+reflects alternative N-terminal exons or start codons. For example, the \gene{TCF4} bHLH
+domain lies between residues 389 and 646 depending on the isoform, and the \gene{TCF7L2}
+HMG box takes six different positions across 16 isoforms. Domain architecture also
+varies: of the \gene{SATB2} isoforms, most carry the CUT-like domain, two CUT domains
+and the homeodomain, but isoform 7 lacks the second CUT domain and the homeodomain, and
+isoform 5 retains only the homeodomain. Such isoforms may encode proteins that cannot
+bind DNA, or that bind it differently, and could act as dominant-negative regulators of
+the full-length factor. These are predictions from sequence alone and would need
+experimental confirmation.
+
+\subsection{Limitations}
+\label{sec:tf-limitations}
+
+\begin{itemize}
+  \item All annotations are homology-based predictions. A matching domain may be
+  truncated, misfolded or inactive in the expressed protein, and a novel domain with no
+  close characterised relatives will be missed.
+  \item Category 1 inherits GO terms from the whole InterPro entry. An entry that
+  covers a non-DNA-binding TF domain, such as the IRF-3 regulatory domain, can confer
+  category 1 on an isoform that has lost its DNA-binding domain. For this reason the
+  presence of a TF DNA-binding domain is reported separately from the confidence
+  category.
+  \item The curated lists of TF DNA-binding domains and DNA-binding folds were chosen
+  by hand. Placing the C2H2 zinc finger and the HMG box in category 4, to avoid
+  counting RNA-binding and chromatin proteins, places \gene{FEZF2}, a well-characterised
+  C2H2 zinc-finger TF, only at medium confidence.
+  \item Family-level hits (PANTHER, PIRSF, CATH-FunFam) span most of a protein and do
+  not locate a TF region. A short isoform can still match a family model: \gene{FEZF2}
+  owes its category-3 assignment to a single 38-residue isoform.
+\end{itemize}

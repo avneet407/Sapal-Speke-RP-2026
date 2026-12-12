@@ -15,11 +15,18 @@ isoform_rank stored in the job database (set when the protein was submitted, and
 by mean CPM for older submissions) is NOT used, so old and new scans are numbered
 the same way as the isoform structure figure and the isoform_consistency tables.
 
+Genes are separated by commas, each optionally followed by the isoform numbers to
+draw. A gene with no numbers shows every scanned isoform with mean share >= 1.5%
+(the step 3b filter); numbered isoforms are shown whatever their share. One figure
+is drawn per gene; with several genes the figures are only saved, not opened. Each
+request asks for an optional sub-folder of Figures to save into (blank = Figures).
+
 Usage:
     python 5a_protein_sequence/protein_visualisation.py IRF3
-    python 5a_protein_sequence/protein_visualisation.py IRF3 all
-    python 5a_protein_sequence/protein_visualisation.py IRF3 40
+    python 5a_protein_sequence/protein_visualisation.py "EBF1, ELF1, FOXP1, IRF3"
+    python 5a_protein_sequence/protein_visualisation.py "EBF1 1, ELF1 1, FOXP1 1 3"
     python 5a_protein_sequence/protein_visualisation.py
+The last form prompts for the same text, e.g.  EBF1 1, ELF1 1, FOXP1 1, IRF3 1
 """
 
 from __future__ import annotations
@@ -33,6 +40,8 @@ from typing import Any
 
 import matplotlib.pyplot as plt
 import pandas as pd
+from matplotlib.backends.backend_agg import FigureCanvasAgg
+from matplotlib.figure import Figure
 from matplotlib.patches import Patch, Rectangle
 from matplotlib.textpath import TextPath
 
@@ -69,7 +78,7 @@ GTF_PATH = ROOT_FOLDER / "Long_Read_Data" / "expressed_isoforms.gtf"
 CSV_FOLDER = ROOT_FOLDER / "5a_protein_sequence" / "CSV"
 FIGURES_FOLDER = ROOT_FOLDER / "5a_protein_sequence" / "Figures"
 
-MAX_PROTEINS = 20
+MIN_SHARE_PCT = 1.5   # isoforms shown when a gene is given without isoform numbers
 SAVE_FIGURE = True
 PROTEIN_BAR_HEIGHT = 0.22
 DOMAIN_BAR_HEIGHT = 0.12
@@ -79,18 +88,44 @@ DOMAIN_LABEL_GAP = 0.08
 PROTEIN_ROW_GAP = 0.28
 UTR_MARKER_FRACTION = 0.015
 PROTEIN_COLOUR = CDS_COLOUR  # red, matching the CDS in the isoform structure plots
-# tab20 without its reds and pinks (indices 6, 7, 12, 13), so no annotation looks
-# like the red protein bar
-ANNOTATION_COLOURS = [
-    colour
-    for index, colour in enumerate(plt.get_cmap("tab20").colors)
-    if index not in (6, 7, 12, 13)
-]
+# Annotations are coloured by the type of match: the InterPro entry type when the
+# signature is integrated, otherwise the signature's own type, with "Region" matches
+# split by the method that made them (see _match_type). Fixed colours, none red, so
+# they mean the same in every figure and nothing looks like the red protein bar.
+MATCH_TYPE_COLOURS = {
+    "Family": "#ff7f0e",
+    "Domain": "#1f77b4",
+    "Homologous superfamily": "#2ca02c",
+    "Repeat": "#9467bd",
+    "Site": "#8c564b",
+    "Disordered region": "#c7c7c7",
+    "Coiled coil": "#bcbd22",
+    "Signal peptide / transmembrane": "#17becf",
+}
+OTHER_MATCH_COLOUR = "#777777"   # any type not listed above
+SITE_TYPES = {"Conserved_site", "Binding_site", "Active_site", "PTM"}
+LEGEND_FONT_SIZE = 6
 
 
 def _safe_gene_token(gene_name: str) -> str:
     token = re.sub(r"[^A-Za-z0-9._-]+", "_", gene_name).strip("._-")
     return token or "gene"
+
+
+def parse_request(text: str) -> list[tuple[str, set[int] | None]]:
+    """"EBF1 1, ELF1, FOXP1 1 3" -> [("EBF1", {1}), ("ELF1", None), ("FOXP1", {1, 3})]."""
+    request = []
+    for part in text.split(","):
+        tokens = part.split()
+        if not tokens:
+            continue
+        gene, numbers = tokens[0], tokens[1:]
+        if not all(number.isdigit() for number in numbers):
+            raise ValueError(
+                f"Could not read {part.strip()!r}: give a gene followed by isoform numbers"
+            )
+        request.append((gene, {int(number) for number in numbers} or None))
+    return request
 
 
 def _find_annotation_csv(
@@ -159,6 +194,28 @@ def _optional_int(value: Any) -> int | None:
         return None
 
 
+def _text(value: Any) -> str:
+    return "" if pd.isna(value) else str(value).strip()
+
+
+def _match_type(row: Any) -> str:
+    """Type of a match, for colouring: InterPro entry type if integrated, else the
+    signature type; the generic "Region" type is resolved from the method."""
+    match_type = _text(row.get("interpro_type")) or _text(row.get("signature_type"))
+    database = _text(row.get("database"))
+    if match_type in SITE_TYPES or database == "PIRSR":   # PIRSR: site rules
+        return "Site"
+    if match_type == "Disordered" or database == "MobiDB-lite":
+        return "Disordered region"
+    if match_type == "Coiled_coil" or database == "COILS":
+        return "Coiled coil"
+    if database == "Phobius":
+        return "Signal peptide / transmembrane"
+    if database == "CATH-FunFam":   # functional families within CATH superfamilies
+        return "Family"
+    return match_type.replace("_", " ") or "Other"
+
+
 def _feature_rows_by_protein(
     annotations: pd.DataFrame,
 ) -> dict[str, list[dict[str, Any]]]:
@@ -187,8 +244,9 @@ def _feature_rows_by_protein(
             "end": end,
             "accession": accession_text or "InterPro match",
             "description": description_text,
+            "match_type": _match_type(row),
         }
-        key = (start, end, feature["accession"], description_text)
+        key = (start, end, feature["accession"], description_text, feature["match_type"])
         seen = seen_by_protein.setdefault(protein, set())
         if key in seen:
             continue
@@ -203,7 +261,6 @@ def _feature_rows_by_protein(
 def _build_protein_groups(
     scan_mappings: pd.DataFrame,
     transcripts: dict[str, dict[str, Any]],
-    max_proteins: int | None,
     features_by_protein: dict[str, list[dict[str, Any]]],
     isoform_numbers: dict[str, int],
 ) -> tuple[list[dict[str, Any]], dict[str, int]]:
@@ -265,8 +322,6 @@ def _build_protein_groups(
             )
         )
     groups.sort(key=lambda group: group["first_rank"])
-    if max_proteins is not None:
-        groups = groups[:max_proteins]
     return groups, rank_by_transcript
 
 
@@ -354,14 +409,12 @@ def _draw_protein_plot(
     transcripts: dict[str, dict[str, Any]],
     rank_by_transcript: dict[str, int],
     show: bool = True,
+    file_suffix: str = "",
+    output_folder: Path = FIGURES_FOLDER,
 ):
-    track_transcripts = list(
-        dict.fromkeys(
-            transcript_id
-            for group in groups
-            for transcript_id in group["transcripts"]
-        )
-    )
+    coding_groups = [group for group in groups if not group.get("noncoding")]
+    n_coding = sum(len(group["transcripts"]) for group in coding_groups)
+    n_noncoding = sum(len(group["transcripts"]) for group in groups if group.get("noncoding"))
     labels = []
     for group in groups:
         members = ", ".join(
@@ -383,9 +436,26 @@ def _draw_protein_plot(
         + 0.45
     )
 
-    max_protein_length = max(len(group["sequence"]) for group in groups)
+    max_protein_length = max(len(group["sequence"]) for group in coding_groups)
     utr_marker_width = max(1.0, max_protein_length * UTR_MARKER_FRACTION)
-    plot_width_inches = max(FIGURE_WIDTH_INCHES - left_inches - 0.6, 1.0)
+    # Match types in this figure, in the fixed legend order; the legend sits in its own
+    # column to the right of the plot, so it never covers a protein or annotation
+    order = list(MATCH_TYPE_COLOURS)
+    match_types = sorted(
+        {feature["match_type"] for group in groups for feature in group["features"]},
+        key=lambda name: (order.index(name) if name in order else len(order), name),
+    )
+    legend_inches = (
+        max(
+            (
+                TextPath((0, 0), name or "Unknown", size=LEGEND_FONT_SIZE).get_extents().width
+                for name in [*match_types, "Type of match"]
+            ),
+            default=0.0,
+        ) / 72 + 0.45
+        if match_types else 0.0
+    )
+    plot_width_inches = max(FIGURE_WIDTH_INCHES - left_inches - 0.6 - legend_inches, 1.0)
     max_label_width = max(
         (
             TextPath(
@@ -426,8 +496,18 @@ def _draw_protein_plot(
             + PROTEIN_ROW_GAP
         )
 
-    figure_height = max(3.2, 1.4 + ROW_HEIGHT_INCHES * total_y_units)
-    fig = plt.figure(figsize=(FIGURE_WIDTH_INCHES, figure_height))
+    figure_height = max(
+        3.2,
+        1.4 + ROW_HEIGHT_INCHES * total_y_units,
+        1.4 + 0.13 * (len(match_types) + 1),   # room for the match-type legend
+    )
+    figsize = (FIGURE_WIDTH_INCHES, figure_height)
+    if show:
+        fig = plt.figure(figsize=figsize)
+    else:
+        # Not shown: a plain Agg figure, so no window (Tk) is ever created for it
+        fig = Figure(figsize=figsize)
+        FigureCanvasAgg(fig)
     ax = fig.add_axes(
         [
             left_inches / FIGURE_WIDTH_INCHES,
@@ -437,20 +517,14 @@ def _draw_protein_plot(
         ]
     )
     half_bar_height = PROTEIN_BAR_HEIGHT / 2
-    domain_keys = sorted(
-        {
-            (feature["accession"], feature["description"])
-            for group in groups
-            for feature in group["features"]
-        }
-    )
-    domain_colors = {
-        key: ANNOTATION_COLOURS[index % len(ANNOTATION_COLOURS)]
-        for index, key in enumerate(domain_keys)
-    }
 
     for group in groups:
         protein_y = group["protein_y"]
+        if group.get("noncoding"):
+            # All of the selected non-coding isoforms share one row, with text in place of a protein
+            ax.text(0, protein_y, "non-coding", ha="left", va="center", fontsize=7,
+                    style="italic", color="#555555")
+            continue
         protein_length = len(group["sequence"])
         representative = group["transcripts"][0]
         five_prime_utr, three_prime_utr = _terminal_utr_lengths(
@@ -494,8 +568,7 @@ def _draw_protein_plot(
                 )
             )
         for feature in group["features"]:
-            color_key = (feature["accession"], feature["description"])
-            color = domain_colors[color_key]
+            color = MATCH_TYPE_COLOURS.get(feature["match_type"], OTHER_MATCH_COLOUR)
             domain_y = (
                 protein_y
                 - half_bar_height
@@ -542,8 +615,10 @@ def _draw_protein_plot(
     ax.tick_params(axis="y", length=0)
 
     title = fig.suptitle(
-        f"{gene_name} ({gene_id}) - {len(track_transcripts)} scanned isoforms, "
-        f"{len(groups)} unique proteins\nFINISHED scans only; zero-hit sequences are included",
+        f"{gene_name} ({gene_id}) - {n_coding} scanned coding isoforms, "
+        f"{len(coding_groups)} unique proteins"
+        + (f", {n_noncoding} non-coding isoform{'s' if n_noncoding > 1 else ''}" if n_noncoding else "")
+        + "\nFINISHED scans only; zero-hit sequences are included",
         va="top",
         fontsize=11,
     )
@@ -563,19 +638,49 @@ def _draw_protein_plot(
             hatch="///",
             label="3' UTR fragment (right marker)",
         ),
-        Patch(facecolor="#777777", edgecolor="#222222", label="Annotation (label above)"),
+        Patch(
+            facecolor="#777777",
+            edgecolor="#222222",
+            label="Annotation (label above;\ncolour = type of match)",
+        ),
     ]
-    fig.legend(
+    structure_legend = fig.legend(
         handles=legend_handles,
         loc="upper right",
         bbox_to_anchor=(0.99, 0.99),
-        fontsize=6,
+        fontsize=LEGEND_FONT_SIZE,
         frameon=False,
     )
+    if match_types:
+        # Top right, beside the plot (in the column reserved by legend_inches) and below
+        # the key above, so it covers neither the proteins nor the other key
+        axes_box = ax.get_position()
+        structure_box = structure_legend.get_window_extent(
+            fig.canvas.get_renderer()
+        ).transformed(fig.transFigure.inverted())
+        legend_top = min(axes_box.y1, structure_box.y0 - 0.05 / figure_height)
+        fig.legend(
+            handles=[
+                Patch(
+                    facecolor=MATCH_TYPE_COLOURS.get(name, OTHER_MATCH_COLOUR),
+                    edgecolor="#222222",
+                    linewidth=0.4,
+                    label=name or "Unknown",
+                )
+                for name in match_types
+            ],
+            title="Type of match",
+            title_fontsize=LEGEND_FONT_SIZE + 0.5,
+            loc="upper left",
+            bbox_to_anchor=(axes_box.x1 + 0.15 / FIGURE_WIDTH_INCHES, legend_top),
+            fontsize=LEGEND_FONT_SIZE,
+            frameon=False,
+            alignment="left",
+        )
 
     if SAVE_FIGURE:
-        FIGURES_FOLDER.mkdir(parents=True, exist_ok=True)
-        output = FIGURES_FOLDER / f"{_safe_gene_token(gene_name)}_proteins.png"
+        output_folder.mkdir(parents=True, exist_ok=True)
+        output = output_folder / f"{_safe_gene_token(gene_name)}{file_suffix}_proteins.png"
         fig.savefig(output, dpi=300, bbox_inches="tight")
         print(f"Saved figure: {output}")
     if show:
@@ -586,12 +691,14 @@ def _draw_protein_plot(
 def plot_gene(
     gene: str,
     transcripts: dict[str, dict[str, Any]],
-    max_proteins: int | None,
+    isoforms: set[int] | None = None,
     annotation_csv: Path | None = None,
     *,
     mean_share: pd.Series | None = None,
     show: bool = True,
+    output_folder: Path = FIGURES_FOLDER,
 ):
+    """isoforms: isoform numbers to draw; None = every isoform with mean share >= MIN_SHARE_PCT."""
     matching_transcripts = find_isoforms(gene, transcripts)
     if not matching_transcripts:
         print(f"No isoforms found for '{gene}' - check the gene name / ID")
@@ -610,21 +717,37 @@ def plot_gene(
         )
     }
 
+    if isoforms is None:
+        wanted = {t for t in matching_transcripts if mean_share.get(t, 0) >= MIN_SHARE_PCT}
+    else:
+        unknown = sorted(isoforms - set(isoform_numbers.values()))
+        if unknown:
+            print(f"Note: {gene} has {len(isoform_numbers)} isoforms; ignoring {unknown}")
+        wanted = {t for t, number in isoform_numbers.items() if number in isoforms}
+
     gene_name = transcripts[matching_transcripts[0]]["gene_name"] or gene
     gene_id = transcripts[matching_transcripts[0]]["gene_id"]
+    noncoding = sorted(
+        (t for t in wanted if not transcripts[t]["cds"]), key=isoform_numbers.get
+    )
+    if len(noncoding) == len(wanted):
+        print(f"{gene_name}: No coding transcripts among the selected isoforms - nothing drawn.")
+        return None
+    no_interpro = (
+        f"{gene_name}: No InterPro data for its {len(wanted) - len(noncoding)} selected coding "
+        "isoform(s) (not submitted, not finished, or not yet exported) - nothing drawn."
+    )
     csv_path = _find_annotation_csv(gene_name, gene, annotation_csv)
     if csv_path is None:
+        print(no_interpro)
         print(
-            f"No exported InterProScan CSVs found in {CSV_FOLDER}. Export them with:\n"
-            "    python 5a_protein_sequence/submitting_to_InterPro.py export"
+            f"  (no exported InterProScan CSVs in {CSV_FOLDER}; export them with "
+            "python 5a_protein_sequence/submitting_to_InterPro.py export)"
         )
         return None
     scan_mappings = _load_exported_proteins(csv_path, gene_name)
     if scan_mappings.empty:
-        print(
-            f"No FINISHED InterProScan proteins for '{gene_name}' in {csv_path.parent.name}/"
-            f"{csv_path.name} (re-export if its scans finished since the last export)."
-        )
+        print(no_interpro)
         return None
 
     annotations = read_condensed_export(csv_path)
@@ -644,30 +767,60 @@ def plot_gene(
     scan_mappings = scan_mappings[
         scan_mappings["transcript_id"].astype(str).isin(set(transcripts))
     ]
+    selected = scan_mappings["transcript_id"].astype(str).isin(wanted)
+    if isoforms is not None:
+        found = {isoform_numbers[t] for t in scan_mappings.loc[selected, "transcript_id"]}
+        not_scanned = sorted(
+            (isoforms & set(isoform_numbers.values()))
+            - found
+            - {isoform_numbers[t] for t in noncoding}
+        )
+        if not_scanned:
+            print(
+                f"Note: {gene_name} coding isoform(s) {not_scanned} have no FINISHED scan "
+                "(not submitted, or not yet exported)"
+            )
+    scan_mappings = scan_mappings[selected]
     groups, rank_by_transcript = _build_protein_groups(
         scan_mappings,
         transcripts,
-        max_proteins,
         features_by_protein,
         isoform_numbers,
     )
     if not groups:
-        print(f"No FINISHED protein scans with current coding structures for '{gene_name}'.")
+        print(no_interpro)
         return None
+    if noncoding:
+        groups.append({
+            "sequence": "",
+            "transcripts": noncoding,
+            "first_rank": isoform_numbers[noncoding[0]],
+            "features": [],
+            "noncoding": True,
+        })
+        rank_by_transcript.update({t: isoform_numbers[t] for t in noncoding})
+        groups.sort(key=lambda group: group["first_rank"])
 
+    file_suffix = (
+        "" if isoforms is None else "_isoforms_" + "_".join(map(str, sorted(isoforms)))
+    )
     return _draw_protein_plot(
-        gene_name, gene_id, groups, transcripts, rank_by_transcript, show=show
+        gene_name, gene_id, groups, transcripts, rank_by_transcript,
+        show=show, file_suffix=file_suffix, output_folder=output_folder,
     )
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
-        description="Visualise unique proteins and InterPro annotations for a gene."
+        description="Visualise unique proteins and InterPro annotations for genes."
     )
     parser.add_argument(
-        "items",
+        "request",
         nargs="*",
-        help="Gene names/IDs; use 'all' or a number to set the protein limit.",
+        help=(
+            "Comma-separated genes, each optionally followed by isoform numbers, "
+            'e.g. "EBF1 1, ELF1, FOXP1 1 3". No numbers = isoforms with share >= 1.5%%.'
+        ),
     )
     parser.add_argument(
         "--csv",
@@ -679,42 +832,41 @@ def main(argv: list[str] | None = None) -> int:
     )
     args = parser.parse_args(argv)
 
-    max_proteins = MAX_PROTEINS
-    genes = []
-    for item in args.items:
-        if item.casefold() == "all":
-            max_proteins = None
-        elif item.isdigit():
-            max_proteins = int(item)
-        else:
-            genes.append(item)
-
     print("Reading GTF and expression matrix...")
     transcripts = read_gtf(GTF_PATH)
     _, mean_share = read_abundance(transcripts)   # read once, used to number isoforms
 
-    if genes:
-        for gene in genes:
+    def plot_request(text: str) -> None:
+        try:
+            request = parse_request(text)
+        except ValueError as error:
+            print(error)
+            return
+        if not request:
+            return
+        sub_folder = input(
+            f"Sub-folder of {FIGURES_FOLDER.name}/ to save in (blank = {FIGURES_FOLDER.name}/): "
+        ).strip().strip("/\\")
+        output_folder = FIGURES_FOLDER / sub_folder if sub_folder else FIGURES_FOLDER
+        if sub_folder and not output_folder.is_dir():
+            print(f"Creating {output_folder}")
+        # Only a single gene opens a figure window; several are just saved
+        show = len(request) == 1
+        for gene, isoforms in request:
             plot_gene(
-                gene,
-                transcripts,
-                max_proteins,
-                args.csv,
-                mean_share=mean_share,
+                gene, transcripts, isoforms, args.csv,
+                mean_share=mean_share, show=show, output_folder=output_folder,
             )
+
+    if args.request:
+        plot_request(" ".join(args.request))
         return 0
 
     while True:
-        gene = input("Gene name / ID (blank to quit): ").strip()
-        if not gene:
+        text = input("Genes, e.g. 'EBF1 1, ELF1, FOXP1 1 3' (blank to quit): ").strip()
+        if not text:
             break
-        plot_gene(
-            gene,
-            transcripts,
-            max_proteins,
-            args.csv,
-            mean_share=mean_share,
-        )
+        plot_request(text)
     return 0
 
 
