@@ -27,11 +27,21 @@ Usage:
     python 5a_protein_sequence/protein_visualisation.py "EBF1 1, ELF1 1, FOXP1 1 3"
     python 5a_protein_sequence/protein_visualisation.py
 The last form prompts for the same text, e.g.  EBF1 1, ELF1 1, FOXP1 1, IRF3 1
+
+Annotation colours (--colour, or asked each request if not given):
+    type  type of match: family, domain, homologous superfamily, ... (default)
+    tf    TF evidence category 1-6 from 6_overall_analysis/.py/investigate_TFs.py
+    rbd   RNA-binding evidence category 1-6 from 6_overall_analysis/.py/investigate_RBDs.py
+The 1-6 categories rank how strongly a hit suggests TF activity / RNA binding (1 = most
+confident); they are not a confidence in the annotation itself, so every annotation that
+is not TF / RNA-binding evidence (disorder, coils, other domains) is grey.
+    python 5a_protein_sequence/protein_visualisation.py "MEF2C, SOX5" --colour tf
 """
 
 from __future__ import annotations
 
 import argparse
+import functools
 import re
 import sys
 import textwrap
@@ -61,6 +71,7 @@ for import_folder in (
     ROOT_FOLDER,
     ROOT_FOLDER / "1_data_processing" / ".py",
     ROOT_FOLDER / "5a_protein_sequence",
+    ROOT_FOLDER / "6_overall_analysis" / ".py",   # investigate_TFs / investigate_RBDs (--colour)
 ):
     if str(import_folder) not in sys.path:
         sys.path.insert(0, str(import_folder))
@@ -104,6 +115,13 @@ MATCH_TYPE_COLOURS = {
 }
 OTHER_MATCH_COLOUR = "#777777"   # any type not listed above
 SITE_TYPES = {"Conserved_site", "Binding_site", "Active_site", "PTM"}
+# --colour tf / rbd: one shade per evidence category, darkest = 1 (most confident)
+EVIDENCE_COLOURS = {
+    "tf": ["#08306b", "#2171b5", "#4292c6", "#6baed6", "#9ecae1", "#c6dbef"],    # blues
+    "rbd": ["#00441b", "#238b45", "#41ab5d", "#74c476", "#a1d99b", "#c7e9c0"],   # greens
+}
+NO_EVIDENCE_COLOUR = "#d9d9d9"
+COLOUR_CHOICES = ("type", "tf", "rbd")
 LEGEND_FONT_SIZE = 6
 
 
@@ -216,6 +234,59 @@ def _match_type(row: Any) -> str:
     return match_type.replace("_", " ") or "Other"
 
 
+@functools.lru_cache(maxsize=None)
+def _evidence_categories(csv_path: Path, colour_by: str) -> tuple[dict, dict]:
+    """(database, signature accession) -> best TF / RNA-binding evidence rank, and the
+    rank -> (category, confidence) table, classified exactly as in investigate_TFs.py /
+    investigate_RBDs.py from the same export's signatures and entries tables."""
+    if colour_by == "tf":
+        import investigate_TFs as evidence_module
+    else:
+        import investigate_RBDs as evidence_module
+    prefix = csv_path.name
+    for table in EXPORT_TABLES:
+        prefix = prefix.removesuffix(f"_{table}.csv")
+    tables = {
+        table: pd.read_csv(csv_path.with_name(f"{prefix}_{table}.csv"))
+        for table in ("signatures", "entries")
+    }
+    evidence = evidence_module.classify_signatures(tables["signatures"], tables["entries"])
+    ranks = {
+        (row.database, row.signature_accession): int(row.best_rank)
+        for row in evidence.itertuples()
+    }
+    return ranks, evidence_module.CATEGORIES
+
+
+def _colour_scheme(
+    features: list[dict[str, Any]], colour_by: str, csv_path: Path
+) -> tuple[str, dict[Any, tuple[str, str]]]:
+    """Set feature["colour_key"] on every feature; return the legend title and, in legend
+    order, colour_key -> (legend label, colour)."""
+    if colour_by == "type":
+        for feature in features:
+            feature["colour_key"] = feature["match_type"]
+        entries = {name: (name, colour) for name, colour in MATCH_TYPE_COLOURS.items()}
+        entries.update({
+            feature["match_type"]: (feature["match_type"], OTHER_MATCH_COLOUR)
+            for feature in features if feature["match_type"] not in entries
+        })
+        return "Type of match", entries
+
+    ranks, categories = _evidence_categories(csv_path, colour_by)
+    for feature in features:
+        feature["colour_key"] = ranks.get(
+            (feature["database"], feature["signature_accession"]), 0
+        )
+    label = "TF" if colour_by == "tf" else "RNA-binding"
+    entries = {
+        rank: (f"{rank}. {name} ({confidence})", EVIDENCE_COLOURS[colour_by][rank - 1])
+        for rank, (name, confidence) in categories.items()
+    }
+    entries[0] = (f"No {label} evidence", NO_EVIDENCE_COLOUR)
+    return f"{label} evidence (1 = most confident)", entries
+
+
 def _feature_rows_by_protein(
     annotations: pd.DataFrame,
 ) -> dict[str, list[dict[str, Any]]]:
@@ -245,6 +316,8 @@ def _feature_rows_by_protein(
             "accession": accession_text or "InterPro match",
             "description": description_text,
             "match_type": _match_type(row),
+            "database": _text(row.get("database")),
+            "signature_accession": _text(row.get("signature_accession")),
         }
         key = (start, end, feature["accession"], description_text, feature["match_type"])
         seen = seen_by_protein.setdefault(protein, set())
@@ -411,7 +484,10 @@ def _draw_protein_plot(
     show: bool = True,
     file_suffix: str = "",
     output_folder: Path = FIGURES_FOLDER,
+    legend_title: str = "Type of match",
+    colour_entries: dict[Any, tuple[str, str]] | None = None,
 ):
+    """colour_entries: feature["colour_key"] -> (legend label, colour), in legend order."""
     coding_groups = [group for group in groups if not group.get("noncoding")]
     n_coding = sum(len(group["transcripts"]) for group in coding_groups)
     n_noncoding = sum(len(group["transcripts"]) for group in groups if group.get("noncoding"))
@@ -440,16 +516,13 @@ def _draw_protein_plot(
     utr_marker_width = max(1.0, max_protein_length * UTR_MARKER_FRACTION)
     # Match types in this figure, in the fixed legend order; the legend sits in its own
     # column to the right of the plot, so it never covers a protein or annotation
-    order = list(MATCH_TYPE_COLOURS)
-    match_types = sorted(
-        {feature["match_type"] for group in groups for feature in group["features"]},
-        key=lambda name: (order.index(name) if name in order else len(order), name),
-    )
+    used = {feature["colour_key"] for group in groups for feature in group["features"]}
+    match_types = [key for key in colour_entries if key in used]
     legend_inches = (
         max(
             (
                 TextPath((0, 0), name or "Unknown", size=LEGEND_FONT_SIZE).get_extents().width
-                for name in [*match_types, "Type of match"]
+                for name in [*(colour_entries[key][0] for key in match_types), legend_title]
             ),
             default=0.0,
         ) / 72 + 0.45
@@ -568,7 +641,7 @@ def _draw_protein_plot(
                 )
             )
         for feature in group["features"]:
-            color = MATCH_TYPE_COLOURS.get(feature["match_type"], OTHER_MATCH_COLOUR)
+            color = colour_entries[feature["colour_key"]][1]
             domain_y = (
                 protein_y
                 - half_bar_height
@@ -641,7 +714,9 @@ def _draw_protein_plot(
         Patch(
             facecolor="#777777",
             edgecolor="#222222",
-            label="Annotation (label above;\ncolour = type of match)",
+            label="Annotation (label above;\ncolour = "
+            + ("type of match" if legend_title == "Type of match" else legend_title.split(" (")[0])
+            + ")",
         ),
     ]
     structure_legend = fig.legend(
@@ -662,14 +737,14 @@ def _draw_protein_plot(
         fig.legend(
             handles=[
                 Patch(
-                    facecolor=MATCH_TYPE_COLOURS.get(name, OTHER_MATCH_COLOUR),
+                    facecolor=colour_entries[key][1],
                     edgecolor="#222222",
                     linewidth=0.4,
-                    label=name or "Unknown",
+                    label=colour_entries[key][0],
                 )
-                for name in match_types
+                for key in match_types
             ],
-            title="Type of match",
+            title=legend_title,
             title_fontsize=LEGEND_FONT_SIZE + 0.5,
             loc="upper left",
             bbox_to_anchor=(axes_box.x1 + 0.15 / FIGURE_WIDTH_INCHES, legend_top),
@@ -697,6 +772,7 @@ def plot_gene(
     mean_share: pd.Series | None = None,
     show: bool = True,
     output_folder: Path = FIGURES_FOLDER,
+    colour_by: str = "type",
 ):
     """isoforms: isoform numbers to draw; None = every isoform with mean share >= MIN_SHARE_PCT."""
     matching_transcripts = find_isoforms(gene, transcripts)
@@ -801,12 +877,16 @@ def plot_gene(
         rank_by_transcript.update({t: isoform_numbers[t] for t in noncoding})
         groups.sort(key=lambda group: group["first_rank"])
 
+    legend_title, colour_entries = _colour_scheme(
+        [feature for group in groups for feature in group["features"]], colour_by, csv_path
+    )
     file_suffix = (
         "" if isoforms is None else "_isoforms_" + "_".join(map(str, sorted(isoforms)))
-    )
+    ) + ("" if colour_by == "type" else f"_{colour_by}_evidence")
     return _draw_protein_plot(
         gene_name, gene_id, groups, transcripts, rank_by_transcript,
         show=show, file_suffix=file_suffix, output_folder=output_folder,
+        legend_title=legend_title, colour_entries=colour_entries,
     )
 
 
@@ -830,6 +910,12 @@ def main(argv: list[str] | None = None) -> int:
             "default: the gene's own export, else interproscan_all_genes_*.csv in CSV/."
         ),
     )
+    parser.add_argument(
+        "--colour",
+        choices=COLOUR_CHOICES,
+        help="Colour annotations by type of match, TF evidence 1-6 or RNA-binding evidence "
+        "1-6 (default: asked for each request).",
+    )
     args = parser.parse_args(argv)
 
     print("Reading GTF and expression matrix...")
@@ -850,12 +936,19 @@ def main(argv: list[str] | None = None) -> int:
         output_folder = FIGURES_FOLDER / sub_folder if sub_folder else FIGURES_FOLDER
         if sub_folder and not output_folder.is_dir():
             print(f"Creating {output_folder}")
+        colour_by = args.colour
+        while colour_by is None:
+            answer = input(
+                "Colour annotations by type / tf / rbd evidence (blank = type): "
+            ).strip().casefold() or "type"
+            colour_by = answer if answer in COLOUR_CHOICES else None
         # Only a single gene opens a figure window; several are just saved
         show = len(request) == 1
         for gene, isoforms in request:
             plot_gene(
                 gene, transcripts, isoforms, args.csv,
                 mean_share=mean_share, show=show, output_folder=output_folder,
+                colour_by=colour_by,
             )
 
     if args.request:

@@ -29,6 +29,8 @@ Outputs (6_overall_analysis/CSV):
   rbd_evidence_genes.csv     one row per gene, comparing its isoforms
   tf_vs_rbd_genes.csv        one row per gene: TF confidence (tf_evidence_genes.csv) beside RBD confidence
 and a LaTeX table comparing the two (6_overall_analysis/LaTeX/rbd_vs_tf_tables.tex).
+It then rewrites the per-gene isoform-pair matrices (investigate_TFs.write_pair_matrices), adding the
+RNA-binding rows and RNA-binding genes.
 Run investigate_TFs.py first so tf_evidence_genes.csv is up to date.
 
 Usage:
@@ -54,6 +56,7 @@ from investigate_TFs import (  # noqa: E402  (same folder; shares settings and h
     _text,
     isoform_numbers,
     load_interpro_tables,
+    write_pair_matrices,
 )
 
 LATEX_PATH = ROOT_FOLDER / "6_overall_analysis" / "LaTeX" / "rbd_vs_tf_tables.tex"
@@ -447,6 +450,8 @@ def main() -> int:
         pd.Categorical(comparison["tf_confidence"], CONFIDENCE_ORDER),
         dropna=False, margins=True,
     ).to_string())
+    print()
+    write_pair_matrices()
     return 0
 
 

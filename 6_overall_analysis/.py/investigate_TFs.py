@@ -25,6 +25,10 @@ Outputs (6_overall_analysis/CSV):
   tf_evidence_hits.csv      one row per InterProScan hit that falls in any category, with its position
   tf_evidence_isoforms.csv  one row per scanned isoform (transcript), with its best category
   tf_evidence_genes.csv     one row per gene, comparing its isoforms
+  ../Figures/isoform_pair_matrices/<GENE>.png
+                            one colour-coded matrix figure per gene with TF or RNA-binding evidence
+                            that is the asymmetric gene of at least one step-4 candidate pair
+                            (see write_pair_matrices)
 
 Isoforms are numbered exactly as in the other figures and tables (all of the gene's isoforms ranked by
 mean % share across the 45 adult samples, 1 = highest share), not by the rank stored at submission.
@@ -53,6 +57,10 @@ from isoform_visualisation import read_abundance, read_gtf
 # --- Settings (change these, not the code below) ---------------------------
 INTERPRO_CSV_PREFIX = ROOT_FOLDER / "5a_protein_sequence" / "CSV" / "interproscan_all_genes"
 OUTPUT_FOLDER = ROOT_FOLDER / "6_overall_analysis" / "CSV"
+STEP4_CSV = ROOT_FOLDER / "4_identifying_candidates" / "CSV"
+STEP4_SETTINGS = "cpm1_frac80%_share1.5pct_BY_FDR5"
+MATRIX_FOLDER = ROOT_FOLDER / "6_overall_analysis" / "Figures" / "isoform_pair_matrices"
+MATRIX_SUBFOLDERS = {"tf": "DNA_binding", "rbd": "RNA_binding"}
 
 CATEGORIES = {  # rank: (name, confidence)
     1: ("GO_TF_ACTIVITY", "High"),
@@ -232,6 +240,255 @@ def _summarise(group: pd.DataFrame) -> pd.Series:
     })
 
 
+def _domain_names(domains: str) -> str:
+    """"bHLH 520-573;Homeodomain 10-60" -> "bHLH, Homeodomain" (positions dropped)."""
+    names = [re.sub(r" \d+-\d+$", "", domain) for domain in domains.split(";") if domain]
+    counts = {name: names.count(name) for name in dict.fromkeys(names)}
+    return ", ".join(f"{count}x {name}" if count > 1 else name for name, count in counts.items())
+
+
+def _pair_matrix_data(gene: str, key: pd.DataFrame, pairs: pd.DataFrame,
+                      structure: dict[str, pd.DataFrame]) -> dict:
+    """Everything one gene's matrix shows: per isoform (column) what it encodes, and per candidate
+    pair (row) whether the isoform is significant with the same (S) / opposite (O) sign."""
+    tested = key[key["gene"] == gene].sort_values("isoform_number")
+    columns = [str(number) for number in tested["isoform_number"]]
+    transcript_of = dict(zip(columns, tested["isoform_id"]))
+
+    # Protein: identical proteins share a letter (A = protein of the lowest-numbered isoform)
+    scanned = next(iter(structure.values()))   # any evidence table: all list the scanned isoforms
+    protein, letter_of = {}, {}
+    for column, transcript in transcript_of.items():
+        if transcript not in scanned.index:
+            protein[column] = "non-coding"
+            continue
+        group = scanned.at[transcript, "same_protein_as"]
+        letter_of.setdefault(group, chr(ord("A") + len(letter_of)))
+        protein[column] = f"Protein {letter_of[group]}"
+
+    info = {}
+    for prefix, confidence, domains in (("tf", "tf_confidence", "tf_domains"),
+                                        ("rbd", "rbd_confidence", "rbds")):
+        if prefix in structure:
+            table = structure[prefix]
+            info[prefix] = {
+                column: (table.at[transcript, confidence], _domain_names(table.at[transcript, domains]))
+                if transcript in table.index else ("-", "")
+                for column, transcript in transcript_of.items()
+            }
+
+    gene_pairs = pairs[pairs["asymmetric_gene"] == gene].sort_values("gene_gene_rho", ascending=False)
+    number_of = {transcript: column for column, transcript in transcript_of.items()}
+    partner_rows = []
+    for pair in gene_pairs.itertuples():
+        cells = {}
+        for transcript, rho in zip(str(pair.significant_isoforms).split(";"),
+                                   str(pair.significant_rhos).split(";")):
+            if transcript in number_of:
+                rho = float(rho)
+                cells[number_of[transcript]] = ("S" if (rho > 0) == (pair.gene_gene_rho > 0) else "O", rho)
+        partner_rows.append((pair.silent_gene, pair.gene_gene_rho, cells))
+    n_pairs = len(partner_rows)
+    percent = {
+        sign: {column: 100 * sum(cells.get(column, ("",))[0] == sign for _, _, cells in partner_rows)
+               / n_pairs for column in columns}
+        for sign in ("S", "O")
+    }
+    return {
+        "columns": columns, "transcript_of": transcript_of,
+        "share": dict(zip(columns, tested["mean_share_pct"])),
+        "protein": protein, "info": info, "partners": partner_rows, "percent": percent,
+    }
+
+
+# Matrix figure colours. Confidence: TF in blues, RNA binding in greens (as in the protein figures
+# with --colour tf / rbd). Significant cells: Same sign orange, Opposite sign purple, darker = larger |rho|.
+CONFIDENCE_COLOURS = {
+    "tf": {"High": "#2171b5", "Medium": "#6baed6", "Low": "#c6dbef"},
+    "rbd": {"High": "#238b45", "Medium": "#74c476", "Low": "#c7e9c0"},
+}
+DOMAIN_COLOURS = {"tf": "#deebf7", "rbd": "#e5f5e0"}
+SIGN_COLOURS = {"S": "#e66101", "O": "#5e3c99"}
+SIGN_CMAPS = {"S": "Oranges", "O": "Purples"}
+NONCODING_COLOUR = "#bdbdbd"
+NOT_SIGNIFICANT_COLOUR = "#f0f0f0"
+
+
+def _draw_pair_matrix(gene: str, data: dict, path: Path) -> None:
+    """Draw one gene's matrix as a grid of labelled, colour-coded cells (sizes in inches)."""
+    import textwrap
+
+    import matplotlib
+    from matplotlib.backends.backend_agg import FigureCanvasAgg
+    from matplotlib.figure import Figure
+    from matplotlib.patches import Patch, Rectangle
+
+    columns, partners = data["columns"], data["partners"]
+    cell_w, label_w = 0.95, 2.3
+    font = 6.5
+
+    # (row label, height, {column: (text, face colour)}) in drawing order, then section breaks
+    rows: list[tuple[str, float, dict]] = []
+    breaks: list[int] = []
+
+    def wrap_lines(text: str, width: int = 16) -> str:
+        return "\n".join(textwrap.wrap(text, width)) if text else ""
+
+    ids = {column: transcript.replace("_", "_\n", 1) for column, transcript in data["transcript_of"].items()}
+    rows.append(("Isoform ID", 0.34, {column: (ids[column], "white") for column in columns}))
+    rows.append(("Protein (same letter =\nidentical protein)", 0.32, {
+        column: (data["protein"][column], "white") for column in columns
+    }))
+    for prefix, label in (("tf", "TF"), ("rbd", "RNA-binding")):
+        if prefix not in data["info"]:
+            continue
+        info = data["info"][prefix]
+        rows.append((f"{label} confidence", 0.26, {
+            column: (confidence, CONFIDENCE_COLOURS[prefix].get(
+                confidence, NONCODING_COLOUR if confidence == "-" else "white"))
+            for column, (confidence, _) in info.items()
+        }))
+        wrapped = {column: wrap_lines(domains) for column, (_, domains) in info.items()}
+        lines = max([text.count("\n") + 1 for text in wrapped.values() if text] or [1])
+        rows.append((f"{label} domains", 0.12 + 0.12 * lines, {
+            column: (wrapped[column] or ("-" if info[column][0] == "-" else "none"),
+                     DOMAIN_COLOURS[prefix] if wrapped[column] else
+                     (NONCODING_COLOUR if info[column][0] == "-" else "white"))
+            for column in columns
+        }))
+    breaks.append(len(rows))
+
+    for partner, gene_rho, cells in partners:
+        row = {}
+        for column in columns:
+            if column in cells:
+                sign, rho = cells[column]
+                colour = matplotlib.colors.to_rgba(SIGN_COLOURS[sign], 0.25 + 0.75 * min(abs(rho), 1))
+                row[column] = (f"{sign} {rho:+.2f}", colour)
+            else:
+                row[column] = ("", NOT_SIGNIFICANT_COLOUR)
+        rows.append((f"{partner} (gene rho {gene_rho:+.2f})", 0.22, row))
+    breaks.append(len(rows))
+
+    for sign, label in (("S", "% pairs significant,\nsame sign"), ("O", "% pairs significant,\nopposite sign")):
+        cmap = matplotlib.colormaps[SIGN_CMAPS[sign]]
+        rows.append((label, 0.32, {
+            column: (f"{value:.0f}%", cmap(0.05 + 0.85 * value / 100) if value else "white")
+            for column, value in data["percent"][sign].items()
+        }))
+
+    grid_h = sum(height for _, height, _ in rows)
+    top, bottom = 1.0, 0.6
+    key_w = 2.0
+    fig_w = label_w + cell_w * len(columns) + key_w + 0.3
+    fig_h = top + grid_h + bottom
+    fig = Figure(figsize=(fig_w, fig_h))
+    FigureCanvasAgg(fig)
+    ax = fig.add_axes([label_w / fig_w, bottom / fig_h, cell_w * len(columns) / fig_w, grid_h / fig_h])
+    ax.set_xlim(0, len(columns))
+    ax.set_ylim(grid_h, 0)
+    ax.axis("off")
+
+    y = 0.0
+    row_tops = []
+    for label, height, cells in rows:
+        row_tops.append(y)
+        ax.text(-0.08, y + height / 2, label, ha="right", va="center", fontsize=font)
+        for index, column in enumerate(columns):
+            text, colour = cells[column]
+            ax.add_patch(Rectangle((index, y), 1, height, facecolor=colour, edgecolor="white", linewidth=0.8))
+            # White text on dark cells: luminance of the colour as it appears over white
+            red, green, blue, alpha = matplotlib.colors.to_rgba(colour)
+            red, green, blue = (alpha * value + 1 - alpha for value in (red, green, blue))
+            dark = 0.299 * red + 0.587 * green + 0.114 * blue < 0.55
+            ax.text(index + 0.5, y + height / 2, text, ha="center", va="center",
+                    fontsize=font - (1.5 if label == "Isoform ID" else 0),
+                    color="white" if dark else "black")
+        y += height
+    for index in breaks:   # thick lines between the structure, partner and summary sections
+        line_y = row_tops[index] if index < len(row_tops) else grid_h
+        ax.plot([-label_w / cell_w, len(columns)], [line_y, line_y], color="black", linewidth=1.2,
+                clip_on=False)
+
+    for index, column in enumerate(columns):
+        ax.text(index + 0.5, -0.06, f"Isoform {column}\n{data['share'][column]:.1f}% share",
+                ha="center", va="bottom", fontsize=font, fontweight="bold")
+    fig.suptitle(
+        f"{gene}: isoforms (columns) vs the {len(partners)} candidate pair partner gene"
+        f"{'s' if len(partners) != 1 else ''} where {gene} is the asymmetric gene",
+        y=1 - 0.2 / fig_h, fontsize=10,
+    )
+
+    handles = [
+        Patch(facecolor=SIGN_COLOURS["S"], label="S: significant, same sign as gene-gene rho"),
+        Patch(facecolor=SIGN_COLOURS["O"], label="O: significant, opposite sign"),
+        Patch(facecolor=NOT_SIGNIFICANT_COLOUR, label="tested, not significant"),
+        Patch(facecolor=NONCODING_COLOUR, label="non-coding (no protein)"),
+    ]
+    for prefix, label in (("tf", "TF"), ("rbd", "RNA-binding")):
+        if prefix in data["info"]:
+            handles += [Patch(facecolor=colour, label=f"{label} {level}")
+                        for level, colour in CONFIDENCE_COLOURS[prefix].items()]
+    fig.legend(handles=handles, loc="upper left", fontsize=font, frameon=False,
+               bbox_to_anchor=((label_w + cell_w * len(columns) + 0.25) / fig_w, 1 - top / fig_h))
+    fig.text(label_w / fig_w, 0.15 / fig_h,
+             "Cells: S / O and the isoform's rho with the partner gene's total (darker = larger |rho|). "
+             "Partners sorted by gene-gene rho. Isoforms numbered by mean share (1 = highest).",
+             fontsize=font, va="bottom")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(path, dpi=200, bbox_inches="tight")
+
+
+def write_pair_matrices() -> None:
+    """One PNG matrix per gene that is the asymmetric gene of at least one step-4 candidate pair,
+    drawn separately for the two analyses:
+      6_overall_analysis/Figures/isoform_pair_matrices/DNA_binding/<GENE>.png  genes with TF evidence,
+                                                                        with the TF rows
+      6_overall_analysis/Figures/isoform_pair_matrices/RNA_binding/<GENE>.png  genes with RNA-binding
+                                                                        evidence, with the RNA-binding rows
+    (a gene with both kinds of evidence, e.g. RBM5, appears in both).
+
+    Columns = the gene's tested isoforms (numbered by mean share, as everywhere else).
+    Top rows = what each isoform encodes: protein (identical proteins share a letter; non-coding),
+               TF confidence and DNA-binding domains, or RNA-binding confidence and domains.
+    Middle   = one row per silent partner gene of a candidate pair, sorted by gene-gene rho. A cell
+               is "S rho" / "O rho" when the isoform's share is significantly correlated with the
+               partner's total with the Same / Opposite sign to the gene-gene rho; blank grey =
+               tested but not significant.
+    Bottom   = % of the gene's pairs where the isoform is significant with the same sign, and with
+               the opposite sign.
+
+    Reads the TF and (if present) RNA-binding isoform tables from disk, so it is run at the end of
+    both investigate_TFs.py and investigate_RBDs.py and is up to date after whichever ran last."""
+    pairs = pd.read_csv(STEP4_CSV / f"promising_candidate_pairs_{STEP4_SETTINGS}.csv")
+    key = pd.read_csv(STEP4_CSV / f"isoform_consistency_key_{STEP4_SETTINGS}.csv")
+    structure = {}
+    gene_sets = {}
+    for prefix, confidence, domains in (("tf", "tf_confidence", "tf_domains"),
+                                        ("rbd", "rbd_confidence", "rbds")):
+        isoform_path = OUTPUT_FOLDER / f"{prefix}_evidence_isoforms.csv"
+        if not isoform_path.is_file():
+            continue
+        isoforms = pd.read_csv(isoform_path, keep_default_na=False)
+        structure[prefix] = isoforms.set_index("transcript_id")[
+            [confidence, domains, "same_protein_as", "isoform_number"]
+        ]
+        genes = pd.read_csv(OUTPUT_FOLDER / f"{prefix}_evidence_genes.csv", keep_default_na=False)
+        gene_sets[prefix] = set(genes.loc[genes[confidence] != NO_EVIDENCE, "gene_name"])
+    for prefix, genes in gene_sets.items():
+        folder = MATRIX_FOLDER / MATRIX_SUBFOLDERS[prefix]
+        folder.mkdir(parents=True, exist_ok=True)
+        for old in folder.glob("*.png"):   # genes may drop out between runs
+            old.unlink()
+        summary = []
+        for gene in sorted(genes & set(pairs["asymmetric_gene"])):
+            data = _pair_matrix_data(gene, key, pairs, {prefix: structure[prefix]})
+            _draw_pair_matrix(gene, data, folder / f"{gene}.png")
+            summary.append(f"{gene} ({len(data['partners'])})")
+        print(f"Saved {len(summary)} isoform-pair matrix figures to {folder.relative_to(ROOT_FOLDER)} "
+              f"(gene (number of candidate pairs)): {', '.join(summary)}")
+
+
 def main() -> int:
     tables = load_interpro_tables()
     evidence = classify_signatures(tables["signatures"], tables["entries"])
@@ -322,7 +579,8 @@ def main() -> int:
     for (rank, (category, confidence)) in CATEGORIES.items():
         names = genes.loc[genes["best_category"] == category, "gene_name"].tolist()
         print(f"  {rank}. {category} ({confidence}): {len(names)}  {', '.join(names)}")
-    print(f"  No TF evidence: {(genes['tf_confidence'] == NO_EVIDENCE).sum()} genes")
+    print(f"  No TF evidence: {(genes['tf_confidence'] == NO_EVIDENCE).sum()} genes\n")
+    write_pair_matrices()
     return 0
 
 
