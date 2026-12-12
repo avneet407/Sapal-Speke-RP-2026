@@ -1,0 +1,54 @@
+% Numbers from the gene CPM + isoform share filters (see 5a_protein_sequence/pipeline_submit.py --all-genes --dry-run).
+% Preamble needs: \usepackage{booktabs}, \usepackage{graphicx}, \usepackage{makecell}
+% Figures are read from 6_overall_analysis/Figures; upload both PNGs to Overleaf next to this file
+% or change \graphicspath.
+
+\begin{table}[htbp]
+  \centering
+  \small
+  \caption{Scale of an InterProScan run over all genes. Gene CPM filter: gene CPM $>1$ in at
+  least 80%  of the 45 adult samples. Isoform share filter: additionally, the
+  isoform's mean share of its gene is at least 1.5\%. Every coding sequence translated without
+  error. Identical proteins are scanned once, so each distinct protein sequence is one
+  InterProScan job. Run time assumes jobs are submitted
+  in batches of 30, each starting when the previous one has finished, using the median
+  (interquartile range) duration of 17 full batches already run
+  (41~min, IQR 33--61~min) and continuous polling.}
+  \label{tab:full-scan-estimate}
+  \begin{tabular}{@{}l r r r@{}}
+    \toprule
+     & All data & \makecell[r]{Gene CPM\\filter} & \makecell[r]{+ isoform share\\$\geq$ 1.5\%} \\
+    \midrule
+    Genes & 1{,}057 & 728 & 728 \\
+    Isoforms & 61{,}117 & 60{,}090 & 5{,}857 \\
+    Coding isoforms (with a CDS) & 45{,}479 & 45{,}073 & 3{,}805 \\
+    Genes with $\geq$1 coding isoform & 770 & 624 & 604 \\
+    Distinct proteins within each gene & 21{,}189 & 20{,}896 & 2{,}356 \\
+    Distinct protein sequences (jobs) & 21{,}158 & 20{,}867 & 2{,}347 \\
+    \quad already scanned & 617 & 617 & 617 \\
+    \midrule
+    Batches of 30 jobs & 706 & 696 & 79 \\
+    Batches not yet scanned & 685 & 675 & 58 \\
+    Estimated run time & 19.9~days & 19.6~days & 2.2~days \\
+    \quad (IQR) & 16--30~days & 16--29~days & 2--3~days \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{coding_isoforms_per_gene.png}
+  \caption{Number of coding isoforms per gene after the gene CPM filter (blue) and after also
+  requiring a mean isoform share of at least 1.5\% (orange).}
+  \label{fig:coding-isoforms-per-gene}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{identical_protein_group_sizes.png}
+  \caption{How many isoforms of the same gene encode an identical protein sequence. Each
+  distinct protein of a gene is counted once; a value of 1 means the protein is encoded by a
+  single isoform. Left: gene CPM filter; right: with the isoform share filter. Note the
+  logarithmic $y$-axis.}
+  \label{fig:identical-protein-groups}
+\end{figure}
