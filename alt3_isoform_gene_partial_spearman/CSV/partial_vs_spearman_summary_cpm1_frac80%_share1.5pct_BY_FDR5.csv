@@ -1,0 +1,13 @@
+measure,value
+isoform_gene_tests,260798
+finite_spearman_p,260321
+finite_partial_p,260321
+significant_spearman,1917
+significant_partial,13
+significant_both,12
+spearman_only,1905
+partial_only,1
+both_but_opposite_sign,0
+gene_pairs_with_significant_spearman,1553
+gene_pairs_with_significant_partial,12
+median_change_in_abs_rho_for_spearman_hits,-0.25

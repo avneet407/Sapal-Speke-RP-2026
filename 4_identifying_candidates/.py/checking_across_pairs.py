@@ -4,7 +4,7 @@ their isoforms significant across those pairs?
 
 For each of the top N_GENES asymmetric genes (most candidate pairs first, at least MIN_PAIRS pairs):
     - take every candidate pair where it is the asymmetric gene
-    - for each of its isoforms, the percentage of those pairs where that isoform's share was
+    - for each of its isoforms, the percentage of thosEe pairs where that isoform's share was
       significant against the partner (silent) gene's total
       (100% = significant in every pair, 0% = tested in every pair but never significant)
 
@@ -31,6 +31,10 @@ Why "same / opposite" rather than "positive / negative":
     partner and negative with another while behaving identically relative to its own gene.
     Comparing with the gene-gene sign removes that: "same" = the isoform's share rises when its own
     gene's total rises (through the partner); "opposite" = it falls when its own gene rises.
+
+When run, it asks whether to do every asymmetric gene (option 1, the outputs above) or one named
+gene (option 2). One gene only prints a table in the terminal, one row per isoform; no files are
+saved, so the all-genes files are not overwritten.
 
 Run with:
     python 4_identifying_candidates/.py/checking_across_pairs.py
@@ -101,7 +105,26 @@ def isoform_numbers(genes):
     return numbers, mean_cpm.reindex(numbers.index)
 
 
+def choose_gene():
+    """Ask for 'all' (every asymmetric gene, the full table) or one named gene.
+    Returns None for all genes, or the gene name as typed."""
+    print("1 = all asymmetric genes")
+    print("2 = one specific gene")
+    choice = input("Enter 1 or 2: ").strip()
+    while choice not in ("1", "2"):
+        choice = input("Please type 1 or 2: ").strip()
+    if choice == "1":
+        return None
+    gene = input("Type the asymmetric gene name (e.g. MEF2C): ").strip()
+    while not gene:
+        gene = input("Please type a gene name: ").strip()
+    return gene
+
+
 def main():
+    # Asked first, so the question comes before the slow loading
+    chosen_gene = choose_gene()
+
     candidates_path = find_candidates_file()
     settings_tag = candidates_path.stem.removeprefix("promising_candidate_pairs_")
     correlations_path = CORRELATIONS_FOLDER / f"isoform_gene_correlations_{settings_tag}.csv"
@@ -114,8 +137,17 @@ def main():
     pair_counts = candidates["asymmetric_gene"].value_counts()
     pair_counts = pair_counts[pair_counts >= MIN_PAIRS]
     pair_counts = pair_counts.sort_index().sort_values(ascending=False, kind="stable")   # ties by name
-    top_genes = pair_counts.index[:N_GENES]
-    print(f"Asymmetric genes in at least {MIN_PAIRS} pairs: {len(pair_counts):,}; using the top {len(top_genes)}")
+    if chosen_gene is None:
+        top_genes = pair_counts.index[:N_GENES]
+        print(f"Asymmetric genes in at least {MIN_PAIRS} pairs: {len(pair_counts):,}; using the top {len(top_genes)}")
+    else:
+        match = [gene for gene in pair_counts.index if gene.casefold() == chosen_gene.casefold()]
+        if not match:
+            print(f"{chosen_gene} is not the asymmetric gene in any candidate pair "
+                  f"(with at least {MIN_PAIRS} pairs). Try silent_partners.py to see where it appears.")
+            return
+        top_genes = pd.Index(match)
+        print(f"{match[0]}: asymmetric gene in {pair_counts[match[0]]} candidate pairs")
 
     # Every tested isoform share, from either side, as: pair, gene the isoform belongs to, isoform, significant
     tested = results.loc[results["spearman_rho"].notna()]
@@ -192,6 +224,25 @@ def main():
                                               names=["isoform_number", "direction"])
     table.insert(0, ("n_candidate_pairs", ""), pair_counts.loc[top_genes].values)
     table.index.name = "asymmetric_gene"
+
+    if chosen_gene is not None:
+        # One gene: print a table in the terminal, one row per isoform; nothing is saved
+        gene_view = pd.DataFrame({
+            "isoform": key["isoform_number"],
+            "isoform ID": key["isoform_id"],
+            "mean share %": key["mean_share_pct"].round(1),
+            "pairs tested": key["n_pairs_tested"],
+            "sig pairs": key["n_pairs_significant"],
+            "% sig": key["percent_significant"].round(1),
+            "% same": key["percent_significant_same"].round(1),
+            "% opposite": key["percent_significant_opposite"].round(1),
+        })
+        print(f"\n{top_genes[0]} is the asymmetric gene in {pair_counts[top_genes[0]]} candidate pairs.")
+        print("For each isoform: in how many of those pairs its share is significant, split by sign")
+        print("(same / opposite = same or opposite sign to the gene-gene rho of the pair).\n")
+        with pd.option_context("display.width", 200, "display.max_rows", None):
+            print(gene_view.to_string(index=False))
+        return
 
     CSV_FOLDER.mkdir(parents=True, exist_ok=True)
     table_path = CSV_FOLDER / f"isoform_consistency_{settings_tag}.csv"
