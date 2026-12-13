@@ -6,6 +6,11 @@ Isoform structure viewer: draw every isoform of a gene, one row per isoform, to 
   - a coordinate ruler above the isoforms labels every distinct exon start / end once, with a
     dotted guide line down through every row (exon edges on the same line = shared splice site)
   - each isoform has 5' and 3' written at its ends (which side is 5' depends on the strand)
+  - coding isoforms get their NMD verdict in [ ] after the label (NMDetective-B, from
+    1_data_processing/CSV/nmd_predictions_all_isoforms.tsv made by Identify_NMD_targets.py;
+    left out if that file does not exist yet), and how well its ORF matches the reference coding frame
+    (1_data_processing/CSV/cds_evaluation_all_isoforms.tsv from Identify_CDS.py; e.g. "ref frame 100%",
+    "ORF in ref 3' UTR: likely non-coding", "ref-frame ORF 462 aa possible")
   - isoforms are ordered by mean % share of the gene (highest at the top), and numbered 1, 2, 3, ...
     Share = isoform CPM / gene total CPM * 100 in each adult sample, averaged across samples - the
     same measure as the 1.5% share filter, so this numbering matches the tables in
@@ -42,6 +47,8 @@ ROOT_FOLDER = Path(__file__).resolve().parents[2]   # the Sapal-Speke-RP-2026 fo
 sys.path.insert(0, str(ROOT_FOLDER))                # so "from functions..." works from any folder
 
 from functions.data_loading.expression_data import mean_isoform_share
+from functions.data_loading.nmd_predictions import load_nmd_predictions
+from functions.data_loading.cds_evaluation import load_cds_evaluation
 from functions.graphs.isoform_structure import find_isoforms, plot_isoform_structures
 
 
@@ -119,12 +126,14 @@ def main():
     print("Reading GTF and expression matrix...")
     transcripts = read_gtf()
     mean_cpm, mean_share = read_abundance(transcripts)
+    nmd = load_nmd_predictions()
+    cds = load_cds_evaluation()
 
     if genes:
         for gene in genes:
             plot_isoform_structures(
                 gene, transcripts, mean_cpm, FIGURES_FOLDER, max_isoforms, SAVE_FIGURE,
-                mean_share=mean_share
+                mean_share=mean_share, nmd=nmd, cds=cds
             )
         return
 
@@ -134,7 +143,7 @@ def main():
             break
         plot_isoform_structures(
             gene, transcripts, mean_cpm, FIGURES_FOLDER, max_isoforms, SAVE_FIGURE,
-            mean_share=mean_share
+            mean_share=mean_share, nmd=nmd, cds=cds
         )
 
 

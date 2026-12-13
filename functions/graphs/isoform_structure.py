@@ -9,6 +9,9 @@ from matplotlib.patches import Rectangle
 from matplotlib.textpath import TextPath
 
 from functions.data_loading.expression_data import rank_isoforms_by_share
+from functions.data_loading.nmd_predictions import nmd_label
+from functions.data_loading.cds_evaluation import cds_label
+from functions.graphs.scrollable_window import show_scrollable
 
 
 # --- Settings (change these, not the code below) ---------------------------
@@ -178,10 +181,15 @@ def place_axes(fig, ax, ruler_ax, title, label_inches, left_inches):
 
 
 def plot_isoform_structures(gene, transcripts, mean_cpm, figures_folder, max_isoforms, save, show=True,
-                            mean_share=None):
+                            mean_share=None, nmd=None, cds=None):
     """Draw the isoform structures of one gene. Returns the matplotlib figure (None if not found).
     With mean_share, isoforms are ordered and numbered by mean % share of the gene (1 = highest);
-    otherwise by mean CPM; with neither, by start position."""
+    otherwise by mean CPM; with neither, by start position.
+    nmd: the NMD prediction table (functions/data_loading/nmd_predictions.py); if given, each
+    coding isoform's NMDetective-B verdict and score are added to its row label.
+    cds: the CDS evaluation table (functions/data_loading/cds_evaluation.py); if given, how well each
+    isoform's ORF matches the reference coding frame is added too (and, for any isoform, whether a
+    better reference-frame ORF exists in its sequence)."""
     isoforms = find_isoforms(gene, transcripts)
     if not isoforms:
         print(f"No isoforms found for '{gene}' - check the gene name / ID")
@@ -214,7 +222,7 @@ def plot_isoform_structures(gene, transcripts, mean_cpm, figures_folder, max_iso
 
     for row, transcript_id in enumerate(isoforms):
         info = transcripts[transcript_id]
-        exons, cds = info["exons"], info["cds"]
+        exons, cds_segments = info["exons"], info["cds"]
         left, right = to_x(exons[0][0]), to_x(exons[-1][1]) + 1
         x_min, x_max = min(x_min, left), max(x_max, right)
 
@@ -228,7 +236,7 @@ def plot_isoform_structures(gene, transcripts, mean_cpm, figures_folder, max_iso
                                    facecolor=EXON_COLOUR, edgecolor="black", linewidth=0.5, zorder=2))
 
         # CDS segments in red, inside the exon blocks (CDS rows are already split per exon)
-        for cds_start, cds_end in cds:
+        for cds_start, cds_end in cds_segments:
             x0, x1 = to_x(cds_start), to_x(cds_end) + 1
             ax.add_patch(Rectangle((x0, row - half), x1 - x0, EXON_HEIGHT,
                                    facecolor=CDS_COLOUR, edgecolor="none", zorder=3))
@@ -243,22 +251,39 @@ def plot_isoform_structures(gene, transcripts, mean_cpm, figures_folder, max_iso
         ax.text(left, row, left_end + " ", ha="right", va="center", fontsize=7, fontweight="bold")
         ax.text(right, row, " " + right_end, ha="left", va="center", fontsize=7, fontweight="bold")
 
-    # Row labels: isoform number, transcript ID, mean share and CPM, and "non-coding" if there is no CDS
+    # Row labels, one item per line:
+    #   1. transcript: isoform number, ID, mean share and CPM, "non-coding" if there is no CDS
+    #   2. ORF:  how the ORF matches the reference coding frame (if the CDS table is given)
+    #   3. NMD:  NMDetective-B verdict of the stop codon (if the NMD table is given; coding only)
     labels = []
     for number, transcript_id in enumerate(isoforms, start=1):
-        label = f"{number}. {transcript_id}"
+        line = f"{number}. {transcript_id}"
         if mean_share is not None:
-            label += f"  ({mean_share.get(transcript_id, 0):.2f}% share, {mean_cpm.get(transcript_id, 0):.1f} CPM)"
+            line += f"  ({mean_share.get(transcript_id, 0):.2f}% share, {mean_cpm.get(transcript_id, 0):.1f} CPM)"
         elif mean_cpm is not None:
-            label += f"  ({mean_cpm.get(transcript_id, 0):.1f} CPM)"
-        if not transcripts[transcript_id]["cds"]:
-            label += "  non-coding"
-        labels.append(label)
+            line += f"  ({mean_cpm.get(transcript_id, 0):.1f} CPM)"
+        coding = bool(transcripts[transcript_id]["cds"])
+        if not coding:
+            line += "  non-coding"
+        lines = [line]
+        orf_text = cds_label(cds, transcript_id) if cds is not None else ""
+        nmd_text = nmd_label(nmd, transcript_id) if nmd is not None and coding else ""
+        if orf_text:
+            lines.append(f"ORF: {orf_text}")
+        if nmd_text:
+            lines.append(f"NMD: {nmd_text}")
+        labels.append("\n".join(lines))
     ax.set_yticks(range(len(isoforms)))
     ax.set_yticklabels(labels, fontsize=7)
-    # Left margin = longest row label (measured in points at font size 7) + room for the
+    for tick_label in ax.get_yticklabels():
+        tick_label.set_multialignment("left")      # lines of one label start at the same x
+    # Taller rows when labels have several lines (~0.14 inch per line at font size 7)
+    max_lines = max(label.count("\n") + 1 for label in labels)
+    row_height = max(ROW_HEIGHT_INCHES, 0.14 * max_lines + 0.18)
+    # Left margin = longest label line (measured in points at font size 7) + room for the
     # tick padding and the 5'/3' mark that sits just left of each isoform
-    left_inches = max(TextPath((0, 0), label, size=7).get_extents().width for label in labels) / 72 + 0.45
+    left_inches = max(TextPath((0, 0), line, size=7).get_extents().width
+                      for label in labels for line in label.split("\n")) / 72 + 0.45
     ax.set_ylim(len(isoforms) - 0.4, -0.6)   # flipped: first (most abundant) isoform at the top
 
     # x axis: real coordinates only make sense uncompressed; compressed, the labels carry them
@@ -285,14 +310,19 @@ def plot_isoform_structures(gene, transcripts, mean_cpm, figures_folder, max_iso
     order = ("highest mean share of the gene first" if mean_share is not None
              else "most abundant first" if mean_cpm is not None else "by start position")
     title = fig.suptitle(f"{gene_name} ({first['gene_id']}) - {shown} isoforms, {order}\n"
-                         f"grey = exon (UTR), red = CDS, line = intron", va="top", fontsize=11)
+                         f"grey = exon (UTR), red = CDS, line = intron"
+                         + ("; " + "; ".join(
+                             (["ORF = annotated ORF vs reference (GENCODE) coding frame"] if cds is not None else [])
+                             + (["NMD = verdict of the stop codon (NMDetective-B)"] if nmd is not None else []))
+                            if nmd is not None or cds is not None else ""),
+                         va="top", fontsize=11)
 
     # Final layout: draw the ruler labels to find out how tall they are, set the figure height
-    # so every isoform row gets ROW_HEIGHT_INCHES, then place the axes and title
+    # so every isoform row gets row_height inches, then place the axes and title
     # (place_axes runs first so the ruler's width in inches is right before its labels are spaced)
     place_axes(fig, ax, ruler_ax, title, 0, left_inches)
     label_inches = draw_ruler(fig, ruler_ax, ax, xs, texts)
-    fig.set_size_inches(FIGURE_WIDTH_INCHES, 0.5 + ROW_HEIGHT_INCHES * len(isoforms)
+    fig.set_size_inches(FIGURE_WIDTH_INCHES, 0.5 + row_height * len(isoforms)
                         + RULER_LINES_INCHES + label_inches + TITLE_SPACE_INCHES)
     place_axes(fig, ax, ruler_ax, title, label_inches, left_inches)
 
@@ -310,5 +340,7 @@ def plot_isoform_structures(gene, transcripts, mean_cpm, figures_folder, max_iso
         fig.savefig(path, dpi=300, bbox_inches="tight")
         print(f"Saved figure: {path}")
     if show:
-        plt.show()
+        # Full-size figure (as in the PNG) in a scrollable window, so a tall figure is not
+        # squeezed to the screen height (which made the labels overlap)
+        show_scrollable(fig, title=f"{gene_name} isoforms")
     return fig
