@@ -1,0 +1,795 @@
+<meta name="dash-one-writer">
+<meta name="dash-form" content="freeform">
+<style>
+.ic { --ic-same: #2370cd; --ic-opp: #dc3c3d; display: flex; flex-direction: column; gap: var(--cds-gap-lg); }
+@media (prefers-color-scheme: dark) { :root:where(:not([data-theme="light"])) .ic { --ic-same: #338ced; --ic-opp: #eb6263; } }
+:root[data-theme="dark"] .ic { --ic-same: #338ced; --ic-opp: #eb6263; }
+.ic h1 { font-family: var(--font-anthropic-serif); font-weight: 400; font-size: var(--cds-font-size-title); margin: 0; }
+.ic h2 { font-size: var(--cds-font-size-heading); font-weight: var(--cds-font-weight-medium); margin: 0 0 var(--cds-gap-xs); }
+.ic-lede { margin: var(--cds-gap-xs) 0 0; max-width: 60em; }
+.ic-sub { color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); margin: 0 0 var(--cds-gap-md); max-width: 60em; }
+.ic-card { background: var(--color-panel); border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); padding: var(--cds-pad-lg); min-width: 0; }
+.ic-controls { display: flex; flex-wrap: wrap; gap: var(--cds-gap-md); align-items: end; margin-bottom: var(--cds-gap-md); }
+.ic-controls label { display: flex; flex-direction: column; gap: var(--cds-gap-xs); font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); }
+.ic-search { font: inherit; font-size: var(--cds-font-size-body); color: var(--color-fg); background-color: var(--color-bg); border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); padding: 6px 10px; width: 11em; }
+.ic-legend { display: flex; flex-wrap: wrap; gap: var(--cds-gap-sm) var(--cds-gap-lg); font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); margin-bottom: var(--cds-gap-md); align-items: center; }
+.ic-legend > span { display: inline-flex; align-items: center; gap: 6px; }
+.ic-ramp { display: inline-flex; gap: 2px; }
+.ic-sw { width: 14px; height: 14px; border-radius: 2px; display: inline-block; position: relative; }
+.ic-dotsw::after { content: ""; position: absolute; left: 4.5px; top: 4.5px; width: 5px; height: 5px; border-radius: 50%; background: var(--color-fg); }
+.s1 { background: color-mix(in oklab, var(--ic-same) 28%, var(--color-panel)); }
+.s2 { background: color-mix(in oklab, var(--ic-same) 52%, var(--color-panel)); }
+.s3 { background: color-mix(in oklab, var(--ic-same) 76%, var(--color-panel)); }
+.s4 { background: var(--ic-same); }
+.o1 { background: color-mix(in oklab, var(--ic-opp) 28%, var(--color-panel)); }
+.o2 { background: color-mix(in oklab, var(--ic-opp) 52%, var(--color-panel)); }
+.o3 { background: color-mix(in oklab, var(--ic-opp) 76%, var(--color-panel)); }
+.o4 { background: var(--ic-opp); }
+.nn { background: color-mix(in oklab, var(--color-fg) 9%, var(--color-panel)); }
+.ic-heat rect.s1 { fill: color-mix(in oklab, var(--ic-same) 28%, var(--color-panel)); }
+.ic-heat rect.s2 { fill: color-mix(in oklab, var(--ic-same) 52%, var(--color-panel)); }
+.ic-heat rect.s3 { fill: color-mix(in oklab, var(--ic-same) 76%, var(--color-panel)); }
+.ic-heat rect.s4 { fill: var(--ic-same); }
+.ic-heat rect.o1 { fill: color-mix(in oklab, var(--ic-opp) 28%, var(--color-panel)); }
+.ic-heat rect.o2 { fill: color-mix(in oklab, var(--ic-opp) 52%, var(--color-panel)); }
+.ic-heat rect.o3 { fill: color-mix(in oklab, var(--ic-opp) 76%, var(--color-panel)); }
+.ic-heat rect.o4 { fill: var(--ic-opp); }
+.ic-heat rect.nn { fill: color-mix(in oklab, var(--color-fg) 9%, var(--color-panel)); }
+.ic-heat rect.row-sel { fill: color-mix(in oklab, var(--color-fg) 10%, transparent); }
+.ic-heat rect.row-hit { fill: transparent; cursor: pointer; }
+.ic-heat rect.row-hit:hover { fill: color-mix(in oklab, var(--color-fg) 5%, transparent); }
+.ic-heat { position: relative; min-height: 400px; overflow-x: auto; }
+.ic-heat svg { display: block; }
+.ic-heat text { font-size: 11px; fill: var(--color-fg); font-variant-numeric: tabular-nums; }
+.ic-heat text.muted { fill: var(--cds-text-secondary); }
+.ic-heat circle.lost { fill: var(--color-fg); pointer-events: none; }
+.ic-heat .cell { cursor: pointer; }
+.ic-tip { position: absolute; pointer-events: none; background: var(--cds-surface-popover); border: 1px solid var(--cds-border); box-shadow: var(--cds-shadow-popover); border-radius: var(--cds-radius); padding: 8px 10px; font-size: var(--cds-font-size-caption); max-width: 300px; z-index: 5; line-height: 1.45; }
+.ic-tip b { font-weight: var(--cds-font-weight-medium); }
+.ic-tip .k { color: var(--cds-text-secondary); }
+.ic-tablewrap { overflow-x: auto; }
+.ic-table { border-collapse: collapse; width: 100%; font-size: var(--cds-font-size-caption); font-variant-numeric: tabular-nums; }
+.ic-table th, .ic-table td { padding: 6px 8px; border-bottom: 1px solid var(--color-border-line); text-align: right; vertical-align: top; }
+.ic-table th { font-weight: var(--cds-font-weight-medium); color: var(--color-fg-muted); white-space: nowrap; }
+.ic-table th.l, .ic-table td.l { text-align: left; }
+.ic-table td.id { white-space: nowrap; }
+.ic-notes { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); max-width: 60em; }
+.ic-notes summary { cursor: pointer; }
+.ic-notes li { margin: 4px 0; }
+.ic-explain p { margin: 0 0 var(--cds-gap-sm); max-width: 60em; }
+.ic-explain ul { margin: 0 0 var(--cds-gap-md); padding-left: 1.2em; max-width: 60em; }
+.ic-explain li { margin: 4px 0; }
+.ic-explain-table { margin-bottom: var(--cds-gap-md); }
+.ic-explain-table td { font-size: var(--cds-font-size-caption); }
+.ic-h3 { font-size: var(--cds-font-size-body); font-weight: var(--cds-font-weight-medium); margin: var(--cds-gap-lg) 0 var(--cds-gap-xs); }
+.ic-struct { position: relative; min-height: 80px; overflow-x: auto; }
+.ic-struct svg { display: block; }
+.ic-struct text { font-size: 11px; fill: var(--color-fg); font-variant-numeric: tabular-nums; }
+.ic-struct text.muted { fill: var(--cds-text-secondary); }
+.ic-struct line.intron { stroke: color-mix(in oklab, var(--color-fg) 45%, transparent); stroke-width: 1; }
+.ic-struct rect.utr { fill: color-mix(in oklab, var(--color-fg) 20%, var(--color-panel)); }
+.ic-struct rect.cds { fill: color-mix(in oklab, var(--color-fg) 72%, var(--color-panel)); }
+.ic-struct rect.pbar { fill: color-mix(in oklab, var(--color-fg) 22%, var(--color-panel)); }
+.ic-struct rect.dom { stroke: var(--color-panel); stroke-width: 1; }
+.ic-struct rect.sw.s1, .ic-struct rect.sw.s2, .ic-struct rect.sw.s3, .ic-struct rect.sw.s4, .ic-struct rect.sw.o1, .ic-struct rect.sw.o2, .ic-struct rect.sw.o3, .ic-struct rect.sw.o4, .ic-struct rect.sw.nn { background: none; }
+.ic-struct rect.sw.s1 { fill: color-mix(in oklab, var(--ic-same) 28%, var(--color-panel)); }
+.ic-struct rect.sw.s2 { fill: color-mix(in oklab, var(--ic-same) 52%, var(--color-panel)); }
+.ic-struct rect.sw.s3 { fill: color-mix(in oklab, var(--ic-same) 76%, var(--color-panel)); }
+.ic-struct rect.sw.s4 { fill: var(--ic-same); }
+.ic-struct rect.sw.o1 { fill: color-mix(in oklab, var(--ic-opp) 28%, var(--color-panel)); }
+.ic-struct rect.sw.o2 { fill: color-mix(in oklab, var(--ic-opp) 52%, var(--color-panel)); }
+.ic-struct rect.sw.o3 { fill: color-mix(in oklab, var(--ic-opp) 76%, var(--color-panel)); }
+.ic-struct rect.sw.o4 { fill: var(--ic-opp); }
+.ic-struct rect.sw.nn { fill: color-mix(in oklab, var(--color-fg) 9%, var(--color-panel)); }
+.ic-domsw { width: 14px; height: 10px; border-radius: 2px; display: inline-block; }
+.ic-heat rect.dbd-fit { fill: color-mix(in oklab, var(--color-ok) 30%, var(--color-panel)); pointer-events: none; }
+.ic-fitsw { background: color-mix(in oklab, var(--color-ok) 30%, var(--color-panel)); }
+.ic-heat rect.dbd-fit.strong { fill: color-mix(in oklab, var(--color-ok) 60%, var(--color-panel)); }
+.ic-strongsw { background: color-mix(in oklab, var(--color-ok) 60%, var(--color-panel)); }
+.ic-table td.fit { background: color-mix(in oklab, var(--color-ok) 30%, var(--color-panel)); font-weight: var(--cds-font-weight-medium); }
+.ic-table td.against { color: var(--color-fg-muted); }
+</style>
+
+<div class="ic">
+  <header id="top">
+    <h1>Isoform consistency across the asymmetric genes</h1>
+    <p class="ic-lede">Of <b data-draw="n-genes" data-source="summary" data-field="genes" data-row="0" class="dash-skeleton">—</b> asymmetric genes, <b data-draw="n-opp" data-source="summary" data-field="genes_with_consistent_opposite" data-row="0" class="dash-skeleton">—</b> have an isoform whose share moves opposite to its own gene in at least half of their candidate pairs, and <b data-draw="n-lost" data-source="summary" data-field="genes_with_domain_loss_hit" data-row="0" class="dash-skeleton">—</b> have a significant isoform whose protein lacks a domain that another tested isoform of the gene has.</p>
+  </header>
+
+  <section class="ic-card ic-explain" id="tests-explained">
+    <h2>The two tests: what they check</h2>
+    <p><b>The idea behind both:</b> if a version of a gene (an isoform) is missing the part of the protein that does the gene's job, it can't do that job. So when more of the gene is made as that broken version, its partner gene should move the <i>other</i> way. In short:</p>
+    <ul>
+      <li>isoform <b>missing</b> the key part (or making no protein at all) → expected to be <b>opposite</b> (red in the heatmap)</li>
+      <li>isoform <b>keeping</b> the key part → expected to be <b>same</b> (blue in the heatmap)</li>
+    </ul>
+    <p>The two tests differ only in what counts as “the key part”:</p>
+    <div class="ic-tablewrap">
+      <table class="ic-table ic-explain-table">
+        <thead><tr><th class="l"></th><th class="l">DBD test</th><th class="l">Domain test</th></tr></thead>
+        <tbody>
+          <tr><td class="l"><b>Genes tested</b></td><td class="l">Only the 16 transcription factors</td><td class="l">Every gene whose protein has Pfam domains (97 genes)</td></tr>
+          <tr><td class="l"><b>“Key part”</b></td><td class="l">The DNA-binding domain (DBD) — what lets a transcription factor switch other genes on or off</td><td class="l">The gene's main domain: the DBD for transcription factors, otherwise the domain that most of the gene's isoforms have in full</td></tr>
+          <tr><td class="l"><b>What a fit means</b></td><td class="l">Directly supports the whiteboard hypothesis: the gene regulates its partner by binding DNA</td><td class="l">Isoforms that lose a key part behave the opposite way — but it doesn't say <i>how</i> the gene affects its partner</td></tr>
+          <tr><td class="l"><b>Use it for</b></td><td class="l">The main result (e.g. MEF2C)</td><td class="l">Finding other genes with the same pattern, to look at by hand</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p><b>How a gene's verdict is decided.</b> Each significant isoform is marked <i>fits</i> (it does what's expected) or <i>against</i> (it does the reverse). The gene then gets one symbol:</p>
+    <ul>
+      <li><b>✓ fits</b> — every significant isoform fits. In the domain test, <b>✓ strong</b> (darker green) means it fits <i>and</i> an isoform missing the key part is opposite — the most convincing case (e.g. MEF2C). A plain ✓ fits only has “same and keeps the part”, which is expected anyway and proves little.</li>
+      <li><b>± mixed</b> — some significant isoforms fit and some go against. Example: FOXP1's isoform 1 keeps the DBD and is same (fits), but its isoform 3 also keeps the DBD yet is opposite (against). So the domain can't be the whole explanation for that gene.</li>
+      <li><b>✗ against</b> — no significant isoform fits. Example: EBF1's isoform 1 has only 17% of the DBD but is same, the reverse of what's expected.</li>
+      <li><b>–</b> — nothing to compare: all the gene's tested isoforms keep the key part (or all lack it), so the test can't say anything (e.g. MITF).</li>
+    </ul>
+  </section>
+
+  <section class="ic-card" id="heatmap-card" data-embeddable>
+    <h2>Which isoforms are significant, how often, and in which direction</h2>
+    <p class="ic-sub">One row per asymmetric gene, ordered by number of candidate pairs (the number after the name). One column per isoform, numbered by mean share of the gene across the 45 adult samples (1 = highest). Colour = % of the gene's candidate pairs in which that isoform's share is significant against the partner gene's total; blue if its rho has the same sign as the gene–gene rho, red if opposite. Point at a cell for details; click a row to list its isoforms below.</p>
+    <div class="ic-controls">
+      <label>Minimum candidate pairs
+        <select class="dash-select" id="ic-min" aria-label="Minimum candidate pairs">
+          <option value="1">1 (all genes)</option>
+          <option value="2">2</option>
+          <option value="5">5</option>
+          <option value="10">10</option>
+          <option value="20">20</option>
+        </select>
+      </label>
+      <label>Show
+        <select class="dash-select" id="ic-show" aria-label="Which genes to show">
+          <option value="all">All genes</option>
+          <option value="opp">With an isoform opposite in ≥ 50% of pairs</option>
+          <option value="lost">With a significant isoform that lacks a domain</option>
+          <option value="tf">Transcription factors (DBD test)</option>
+          <option value="strong">Domain test: strong fits</option>
+          <option value="domfit">Domain test: fits (any)</option>
+        </select>
+      </label>
+      <label>Find gene
+        <input type="search" class="ic-search" id="ic-q" placeholder="e.g. SIX3" aria-label="Find gene">
+      </label>
+    </div>
+    <div class="ic-legend" aria-hidden="true">
+      <span>Same sign as gene–gene <span class="ic-ramp"><i class="ic-sw s1"></i><i class="ic-sw s2"></i><i class="ic-sw s3"></i><i class="ic-sw s4"></i></span></span>
+      <span>Opposite sign <span class="ic-ramp"><i class="ic-sw o1"></i><i class="ic-sw o2"></i><i class="ic-sw o3"></i><i class="ic-sw o4"></i></span></span>
+      <span>Steps: &lt; 25%, 25–50%, 50–75%, ≥ 75% of pairs</span>
+      <span><i class="ic-sw nn"></i> Tested, never significant</span>
+      <span>Blank = not tested</span>
+      <span>Protein column: ✓ a tested isoform's protein has Pfam domains · ✗ none (non-coding or tiny ORFs only) · ? InterPro scan not finished or failed</span>
+      <span>DBD test (transcription factors only): <i class="ic-sw ic-fitsw"></i> ✓ fits = every significant isoform is opposite without the DNA-binding domain or same with it · ± mixed · ✗ against · – all tested isoforms alike (no DBD difference)</span>
+      <span>Domain test (all genes with Pfam domains): same rule with the gene's main domain (DBD for TFs, otherwise its most common complete Pfam domain); <i class="ic-sw ic-strongsw"></i> ✓ strong = fits, and an isoform lacking the domain (or making no protein) is opposite</span>
+    </div>
+    <div class="ic-heat dash-skeleton" data-draw="heatmap" data-source="consistency"></div>
+  </section>
+
+  <section class="ic-card" id="gene-structures" data-embeddable>
+    <h2>Transcripts and proteins of <span data-draw="sel-gene">—</span></h2>
+    <p class="ic-sub">Same isoform numbers as the heatmap; the square beside each number is that isoform's heatmap colour. Click a row in the heatmap to change gene. Point at any part for details.</p>
+    <h3 class="ic-h3">Transcripts</h3>
+    <p class="ic-sub">Drawn 5′ → 3′ (left to right) so they line up with the proteins below. Exons to scale, introns shortened to equal gaps. Dark = coding sequence (CDS), light = untranslated region (UTR), line = intron.</p>
+    <div class="ic-struct dash-skeleton" data-draw="iso-struct" data-source="structures"></div>
+    <h3 class="ic-h3">Proteins and Pfam domains</h3>
+    <p class="ic-sub">Each isoform's protein to amino-acid scale (N-terminus left). Boxes are Pfam domain hits; a faded box means less than 80% of the Pfam domain model was matched (possibly a partial domain).</p>
+    <div class="ic-legend" data-draw="dom-legend"></div>
+    <div class="ic-struct dash-skeleton" data-draw="iso-prot" data-source="structures"></div>
+  </section>
+
+  <section class="ic-card" id="gene-detail" data-embeddable>
+    <h2>Isoforms of <span data-draw="sel-gene">—</span></h2>
+    <p class="ic-sub">Asymmetric gene in <b data-draw="sel-pairs" data-source="consistency" data-field="n_candidate_pairs">—</b> candidate pairs. Domains are Pfam hits from the InterPro run (stage 5a), joined by transcript ID.</p>
+    <div class="ic-tablewrap">
+      <table class="ic-table" data-source="consistency" data-row-key="isoform_id">
+        <thead><tr>
+          <th data-field="isoform_number">Isoform</th>
+          <th class="l" data-field="isoform_id">Isoform ID</th>
+          <th data-field="mean_share_pct">Mean share %</th>
+          <th data-field="mean_cpm">Mean CPM</th>
+          <th data-field="n_pairs_tested">Pairs tested</th>
+          <th data-field="n_same">Sig. same</th>
+          <th data-field="pct_same">% same</th>
+          <th data-field="n_opposite">Sig. opposite</th>
+          <th data-field="pct_opposite">% opposite</th>
+          <th data-field="protein_aa">Protein (aa)</th>
+          <th class="l" data-field="interpro_status">InterPro scan</th>
+          <th class="l" data-field="domains">Pfam domains</th>
+          <th class="l" data-field="domains_missing_vs_gene">Lacks (vs other isoforms)</th>
+          <th class="l" data-source="dbd_test" data-field="dbd">DBD</th>
+          <th class="l" data-source="dbd_test" data-field="hypothesis">Hypothesis</th>
+          <th class="l" data-source="domain_test" data-field="main_domain">Main domain</th>
+          <th class="l" data-source="domain_test" data-field="status">Main domain status</th>
+          <th class="l" data-source="domain_test" data-field="domain_hypothesis">Domain test</th>
+        </tr></thead>
+        <tbody data-draw="detail"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <details class="ic-notes" id="notes">
+    <summary>How this was made, and caveats</summary>
+    <ul>
+      <li>Source: <code>isoform_consistency_key_cpm1_frac80%_share1.5pct_BY_FDR5.csv</code> from <code>checking_across_pairs.py</code> (genes CPM &gt; 1 in ≥ 80% of adults, isoforms mean share ≥ 1.5%, BY FDR 5%). Only tested isoforms appear.</li>
+      <li>No isoform is significant in both directions, so each cell is either blue, red or grey.</li>
+      <li>“Lacks” compares Pfam domains only among the gene's tested isoforms. Two Pfam models for the same region (e.g. SIX3's Homeobox_KN and Homeodomain) can look like a loss when they are not; check the protein lengths and positions before trusting one.</li>
+      <li>“No ORF in InterPro run” = no protein for that transcript in the stage 5a files (non-coding gene, or no CDS).</li>
+      <li>Consistent “same” isoforms are often major isoforms whose share follows their own gene's total; “opposite” isoforms are harder to explain that way.</li>
+    </ul>
+  </details>
+</div>
+
+<script>
+window.icTipFor = (el) => {
+  const tip = document.createElement('div');
+  tip.className = 'ic-tip';
+  tip.hidden = true;
+  el.append(tip);
+  return {
+    show(event, title, lines) {
+      const b = document.createElement('b');
+      b.textContent = title;
+      const kids = [b];
+      for (const [k, v] of lines) {
+        const div = document.createElement('div');
+        const s = document.createElement('span');
+        s.className = 'k';
+        s.textContent = k + ' ';
+        div.append(s, document.createTextNode(v));
+        kids.push(div);
+      }
+      tip.replaceChildren(...kids);
+      tip.hidden = false;
+      const box = el.getBoundingClientRect();
+      let x = event.clientX - box.left + el.scrollLeft + 14;
+      let y = event.clientY - box.top + 14;
+      if (x + tip.offsetWidth > el.scrollLeft + el.clientWidth) x = Math.max(0, x - tip.offsetWidth - 28);
+      if (y + tip.offsetHeight > el.clientHeight) y = Math.max(0, y - tip.offsetHeight - 28);
+      tip.style.left = x + 'px';
+      tip.style.top = y + 'px';
+    },
+    hide() { tip.hidden = true; },
+  };
+};
+window.icParseIv = (s) => (s ? s.split(',').map((p) => p.split('-').map(Number)) : []);
+window.icParsePfam = (s) => (s ? s.split(';').map((h) => {
+  const [name, acc, a, b, cov] = h.split('|');
+  return { name, acc, start: +a, end: +b, cov: cov === '' || cov == null ? null : +cov };
+}) : []);
+window.icStructRows = () => {
+  const d = dash.data('structures');
+  const c = dash.data('consistency');
+  if (d.status !== 'ok' || c.status !== 'ok') return { d, c, rows: null };
+  const g = window.icGene(c.data);
+  const rows = d.data.filter((r) => r.gene === g).sort((a, b) => a.isoform_number - b.isoform_number);
+  const bins = new Map(c.data.filter((r) => r.gene === g).map((r) => [r.isoform_id, r]));
+  return { d, c, g, rows, bins };
+};
+window.icDomColors = (rows) => {
+  const order = [];
+  for (const r of rows) for (const h of window.icParsePfam(r.pfam)) if (!order.includes(h.name)) order.push(h.name);
+  const map = new Map(order.map((n, i) => [n, i < dash.colors.length ? dash.colors[i] : 'var(--cds-chart-muted)']));
+  return { order, map };
+};
+window.icRowLabel = (svg, r, y, rowH, bins) => {
+  svg.append('text').attr('x', 22).attr('y', y + rowH / 2 + 4).attr('text-anchor', 'end').text(r.isoform_number);
+  const cr = bins.get(r.isoform_id);
+  svg.append('rect').attr('class', 'sw ' + (cr ? window.icBin(cr) : 'nn'))
+    .attr('x', 28).attr('y', y + rowH / 2 - 5).attr('width', 10).attr('height', 10).attr('rx', 2);
+};
+window.icStatusMsg = (el, d) => {
+  const p = document.createElement('p');
+  p.textContent = d.status === 'error' ? 'The data file could not be loaded.' : '—';
+  el.replaceChildren(p);
+};
+
+dash.draw('iso-struct', (el) => {
+  const { d, c, rows, bins } = window.icStructRows();
+  if (d.status === 'loading' || c.status === 'loading') return;
+  el.classList.remove('dash-skeleton');
+  if (!rows) { window.icStatusMsg(el, d.status !== 'ok' ? d : c); return; }
+  el.replaceChildren();
+  if (!rows.length) return;
+  const minus = rows[0].strand === '-';
+  const tf = ([s, e]) => (minus ? [-e, -s] : [s, e]);
+  const all = rows.flatMap((r) => window.icParseIv(r.exons).map(tf)).sort((a, b) => a[0] - b[0]);
+  const blocks = [];
+  for (const [s, e] of all) {
+    const last = blocks[blocks.length - 1];
+    if (last && s <= last[1] + 1) last[1] = Math.max(last[1], e);
+    else blocks.push([s, e]);
+  }
+  if (!blocks.length) return;
+  const left = 46, rowH = 20, top = 6;
+  const W = Math.max(300, el.clientWidth - left - 8);
+  const G = blocks.length - 1;
+  const E = d3.sum(blocks, (b) => b[1] - b[0] + 1);
+  const gap = G ? Math.min(14, (W * 0.3) / G) : 0;
+  const k = (W - G * gap) / E;
+  const off = [];
+  let acc = 0;
+  for (const b of blocks) { off.push(acc); acc += (b[1] - b[0] + 1) * k + gap; }
+  const starts = blocks.map((b) => b[0]);
+  const x = (p) => {
+    for (let i = 0; i < blocks.length; i++) {
+      const b = blocks[i];
+      if (p >= b[0] && p <= b[1] + 1) return left + off[i] + (p - b[0]) * k;
+    }
+    const i = Math.max(0, d3.bisectLeft(starts, p) - 1);
+    return left + off[i] + (blocks[i][1] - blocks[i][0] + 1) * k + gap / 2;
+  };
+  const height = top + rows.length * rowH + 4;
+  const svg = d3.select(el).append('svg').attr('width', left + W + 8).attr('height', height).attr('role', 'img')
+    .attr('aria-label', `Exon structures of ${rows.length} tested isoforms, drawn 5 prime to 3 prime, coding sequence darker.`);
+  const tip = window.icTipFor(el);
+  rows.forEach((r, i) => {
+    const y = top + i * rowH;
+    const mid = y + rowH / 2;
+    window.icRowLabel(svg, r, y, rowH, bins);
+    const ex = window.icParseIv(r.exons).map(tf).sort((a, b) => a[0] - b[0]);
+    const cds = window.icParseIv(r.cds).map(tf);
+    if (!ex.length) return;
+    const g = svg.append('g');
+    g.append('line').attr('class', 'intron').attr('x1', x(ex[0][0])).attr('x2', x(ex[ex.length - 1][1] + 1)).attr('y1', mid).attr('y2', mid);
+    for (const [s, e] of ex) g.append('rect').attr('class', 'utr').attr('x', x(s)).attr('y', mid - 5).attr('width', Math.max(1, x(e + 1) - x(s))).attr('height', 10);
+    for (const [s, e] of cds) g.append('rect').attr('class', 'cds').attr('x', x(s)).attr('y', mid - 7).attr('width', Math.max(1, x(e + 1) - x(s))).attr('height', 14);
+    const cr = bins.get(r.isoform_id);
+    const lines = [
+      ['ID', r.isoform_id],
+      ['Exons', String(ex.length)],
+      ['Coding', cds.length ? `yes (${r.protein_aa ?? '?'} aa protein)` : 'no CDS in GTF'],
+      ['Location', `${r.chrom}, ${r.strand} strand`],
+    ];
+    if (cr) lines.push(['Significant', !cr.n_sig ? 'never' : cr.n_same ? `same sign, ${cr.n_same} of ${cr.n_pairs_tested} pairs` : `opposite sign, ${cr.n_opposite} of ${cr.n_pairs_tested} pairs`]);
+    g.append('rect').attr('x', left).attr('y', y).attr('width', W).attr('height', rowH).attr('fill', 'transparent')
+      .on('pointerenter pointermove', (e) => tip.show(e, `Isoform ${r.isoform_number}`, lines))
+      .on('pointerleave', () => tip.hide());
+  });
+});
+
+dash.draw('iso-prot', (el) => {
+  const { d, c, rows, bins } = window.icStructRows();
+  if (d.status === 'loading' || c.status === 'loading') return;
+  el.classList.remove('dash-skeleton');
+  if (!rows) { window.icStatusMsg(el, d.status !== 'ok' ? d : c); return; }
+  el.replaceChildren();
+  if (!rows.length) return;
+  const { map } = window.icDomColors(rows);
+  const left = 46, rowH = 22, top = 6, axisH = 24;
+  const W = Math.max(300, el.clientWidth - left - 16);
+  const maxAa = d3.max(rows, (r) => r.protein_aa || 0) || 1;
+  const xs = d3.scaleLinear().domain([0, maxAa]).range([left, left + W]);
+  const height = top + rows.length * rowH + axisH;
+  const svg = d3.select(el).append('svg').attr('width', left + W + 16).attr('height', height).attr('role', 'img')
+    .attr('aria-label', `Proteins of ${rows.length} tested isoforms with their Pfam domains, to amino-acid scale.`);
+  const tip = window.icTipFor(el);
+  rows.forEach((r, i) => {
+    const y = top + i * rowH;
+    const mid = y + rowH / 2;
+    window.icRowLabel(svg, r, y, rowH, bins);
+    if (r.protein_aa == null) {
+      svg.append('text').attr('class', 'muted').attr('x', left).attr('y', mid + 4).text('no protein (no ORF)');
+      return;
+    }
+    const hits = window.icParsePfam(r.pfam);
+    svg.append('rect').attr('class', 'pbar').attr('x', xs(0)).attr('y', mid - 3).attr('width', Math.max(1, xs(r.protein_aa) - xs(0))).attr('height', 6).attr('rx', 2)
+      .on('pointerenter pointermove', (e) => tip.show(e, `Isoform ${r.isoform_number}`, [['Protein', `${r.protein_aa} aa`], ['InterPro scan', r.interpro_status], ['Pfam domains', hits.length ? hits.map((h) => h.name).join(', ') : 'none']]))
+      .on('pointerleave', () => tip.hide());
+    if (r.interpro_status !== 'FINISHED') {
+      svg.append('text').attr('class', 'muted').attr('x', xs(r.protein_aa) + 6).attr('y', mid + 4).text(`scan ${String(r.interpro_status).toLowerCase()}`);
+    }
+    for (const h of hits) {
+      svg.append('rect').attr('class', 'dom').attr('x', xs(h.start - 1)).attr('y', mid - 7)
+        .attr('width', Math.max(2, xs(h.end) - xs(h.start - 1))).attr('height', 14).attr('rx', 2)
+        .style('fill', map.get(h.name)).style('opacity', h.cov != null && h.cov < 80 ? 0.4 : 1)
+        .on('pointerenter pointermove', (e) => tip.show(e, h.name, [['Pfam', h.acc], ['Position', `aa ${h.start}–${h.end}`], ['Domain model matched', h.cov == null ? 'unknown' : `${h.cov}%`], ['Isoform', String(r.isoform_number)]]))
+        .on('pointerleave', () => tip.hide());
+    }
+  });
+  const ax = svg.append('g').attr('transform', `translate(0,${top + rows.length * rowH + 2})`)
+    .call(d3.axisBottom(xs).ticks(Math.max(2, Math.floor(W / 90))).tickSizeOuter(0));
+  ax.selectAll('text').style('fill', 'var(--cds-text-secondary)').style('font-size', '11px');
+  ax.selectAll('line,path').style('stroke', 'var(--cds-chart-axis)');
+});
+
+dash.draw('dom-legend', (el) => {
+  const { rows } = window.icStructRows();
+  el.replaceChildren();
+  if (!rows) return;
+  const { order, map } = window.icDomColors(rows);
+  if (!order.length) {
+    const s = document.createElement('span');
+    s.textContent = "No Pfam domains in this gene's tested isoforms.";
+    el.append(s);
+    return;
+  }
+  for (const n of order) {
+    const s = document.createElement('span');
+    const i = document.createElement('i');
+    i.className = 'ic-domsw';
+    i.style.background = map.get(n);
+    s.append(i, document.createTextNode(n));
+    el.append(s);
+  }
+});
+</script>
+
+<script>
+window.icState = { minPairs: 1, show: 'all', q: '', gene: null };
+
+window.icBin = (r) => {
+  if (!r.n_sig) return 'nn';
+  const same = r.n_same > 0;
+  const p = same ? r.pct_same : r.pct_opposite;
+  const b = p >= 75 ? 4 : p >= 50 ? 3 : p >= 25 ? 2 : 1;
+  return (same ? 's' : 'o') + b;
+};
+window.icGene = (rows) => window.icState.gene || (window.icGenes(rows)[0] || {}).gene;
+window.icLost = (r) => r.protein_aa != null && !!r.domains_missing_vs_gene;
+
+window.icGenes = (rows) => {
+  const by = d3.group(rows, (r) => r.gene);
+  const out = [];
+  for (const [gene, rs] of by) {
+    out.push({
+      gene, rows: rs, n: rs[0].n_candidate_pairs,
+      hasOpp: rs.some((r) => r.pct_opposite >= 50),
+      hasLost: rs.some((r) => r.n_sig > 0 && window.icLost(r)),
+      coding: rs.some((r) => r.protein_aa != null && r.domains) ? 'yes'
+        : rs.some((r) => ['QUEUED', 'SUBMISSION_UNKNOWN', 'FAILED'].includes(r.interpro_status)) ? 'pending' : 'no',
+    });
+  }
+  out.sort((a, b) => b.n - a.n || d3.ascending(a.gene, b.gene));
+  return out;
+};
+
+dash.calc('summary', {
+  inputs: ['consistency'],
+  title: 'Gene counts for the summary sentence',
+  description: 'Asymmetric genes; those with an isoform opposite in at least 50% of pairs; those with a significant isoform lacking a Pfam domain another tested isoform has.',
+  fn: (consistency) => {
+    const by = d3.group(consistency, (r) => r.gene);
+    let opp = 0, lost = 0;
+    for (const rs of by.values()) {
+      if (rs.some((r) => r.pct_opposite >= 50)) opp++;
+      if (rs.some((r) => r.n_sig > 0 && r.protein_aa != null && r.domains_missing_vs_gene)) lost++;
+    }
+    return [{ genes: by.size, genes_with_consistent_opposite: opp, genes_with_domain_loss_hit: lost }];
+  },
+});
+
+dash.calc('dbd_test', {
+  inputs: ['consistency', 'structures'],
+  title: 'DNA-binding domain (DBD) test, per isoform',
+  description: 'For the 16 asymmetric genes that are TFs (Lambert et al. 2018; CPEB1 left out as an RNA-binding protein with unknown DBD): does each isoform have the DBD (Pfam hit covering at least 80% of the domain model), and does a significant isoform fit the hypothesis (opposite sign without DBD, or same sign with DBD)? Only judged where the gene has tested isoforms both with and without the DBD.',
+  fn: (consistency, structures) => {
+    // DBD family from Lambert et al. 2018 -> Pfam domain name(s) that count as that DBD
+    const DBD = {
+      MEF2C: ['SRF-TF'], MITF: ['HLH'], NEUROD6: ['HLH'], TCF4: ['HLH'], USF2: ['HLH'],
+      EBF1: ['COE1_DBD'], ELF1: ['Ets'], FEZF2: ['zf-C2H2', 'zf-C2H2_6'], FOXP1: ['Forkhead'],
+      IRF3: ['IRF'], MYRF: ['NDT80_PhoG'], NFYB: ['CBFD_NFYB_HMF'], SATB2: ['CUT', 'Homeodomain'],
+      SIX3: ['Homeodomain', 'Homeobox_KN'], SOX5: ['HMG_box'], TCF7L2: ['HMG_box'],
+    };
+    const MIN_COVERAGE = 80;
+    const struct = new Map(structures.map((s) => [s.isoform_id, s]));
+    const rows = consistency.filter((r) => DBD[r.gene]).map((r) => {
+      const s = struct.get(r.isoform_id) || {};
+      let best = 0;
+      for (const h of (s.pfam ? s.pfam.split(';') : [])) {
+        const parts = h.split('|');
+        if (DBD[r.gene].includes(parts[0])) best = Math.max(best, parts[4] === '' ? 0 : +parts[4]);
+      }
+      const dbd = r.protein_aa == null ? 'no protein'
+        : s.interpro_status !== 'FINISHED' ? 'unknown'
+        : best >= MIN_COVERAGE ? 'with DBD'
+        : best > 0 ? `partial DBD (${best}%)` : 'no DBD';
+      const direction = !r.n_sig ? 'never significant' : r.n_same ? 'same' : 'opposite';
+      return { gene: r.gene, isoform_id: r.isoform_id, isoform_number: r.isoform_number, dbd_domain: DBD[r.gene].join(' / '), dbd, direction };
+    });
+    for (const rs of d3.group(rows, (r) => r.gene).values()) {
+      const lacking = (r) => r.dbd !== 'with DBD' && r.dbd !== 'unknown';
+      const contrast = rs.some((r) => r.dbd === 'with DBD') && rs.some(lacking);
+      for (const r of rs) {
+        r.hypothesis = r.direction === 'never significant' ? ''
+          : r.dbd === 'unknown' ? 'unknown'
+          : !contrast ? 'no DBD difference'
+          : (r.direction === 'opposite' && lacking(r)) || (r.direction === 'same' && !lacking(r)) ? 'fits' : 'against';
+      }
+    }
+    return rows;
+  },
+});
+
+dash.calc('dbd_gene', {
+  inputs: ['dbd_test'],
+  title: 'DBD test, per gene',
+  description: 'fits = every significant isoform fits the hypothesis; against = none does; mixed = some do; no DBD difference = all tested isoforms have the DBD, or none do.',
+  fn: (dbd_test) => {
+    const out = [];
+    for (const [gene, rs] of d3.group(dbd_test, (r) => r.gene)) {
+      const fits = rs.filter((r) => r.hypothesis === 'fits').length;
+      const against = rs.filter((r) => r.hypothesis === 'against').length;
+      const verdict = !fits && !against ? 'no DBD difference' : !against ? 'fits' : !fits ? 'against' : 'mixed';
+      out.push({ gene, fits, against, verdict });
+    }
+    return out;
+  },
+});
+
+dash.calc('domain_test', {
+  inputs: ['consistency', 'structures', 'dbd_test'],
+  title: 'Main-domain test, per isoform (all genes)',
+  description: "General version of the DBD test. Main domain = the DNA-binding domain for transcription factors, otherwise the Pfam domain found complete (at least 80% of the model) in the most tested isoforms of the gene (ties: longest). An isoform that lacks it (absent, partial or no protein) should be opposite; one that keeps it should be same. Only judged where the gene has tested isoforms both keeping and lacking the main domain; genes with no Pfam domains are left out.",
+  fn: (consistency, structures, dbd_test) => {
+    const MIN_COVERAGE = 80;
+    const tfMain = new Map(dbd_test.map((r) => [r.gene, r.dbd_domain.split(' / ')]));
+    const struct = new Map(structures.map((s) => [s.isoform_id, s]));
+    const hits = (p) => (p ? p.split(';').map((h) => {
+      const x = h.split('|');
+      return { name: x[0], start: +x[2], end: +x[3], cov: x[4] === '' ? 0 : +x[4] };
+    }) : []);
+    const out = [];
+    for (const [gene, rs] of d3.group(consistency, (r) => r.gene)) {
+      let main = tfMain.get(gene);
+      let basis = 'DNA-binding domain (TF)';
+      if (!main) {
+        const count = new Map(), span = new Map();
+        for (const r of rs) {
+          for (const h of hits((struct.get(r.isoform_id) || {}).pfam)) {
+            if (h.cov >= MIN_COVERAGE) {
+              count.set(h.name, (count.get(h.name) || 0) + 1);
+              span.set(h.name, Math.max(span.get(h.name) || 0, h.end - h.start));
+            }
+          }
+        }
+        if (!count.size) continue;
+        main = [[...count.keys()].sort((a, b) => count.get(b) - count.get(a) || span.get(b) - span.get(a) || d3.ascending(a, b))[0]];
+        basis = 'most common complete Pfam domain';
+      }
+      const rows = rs.map((r) => {
+        const s = struct.get(r.isoform_id) || {};
+        const best = Math.max(0, ...hits(s.pfam).filter((h) => main.includes(h.name)).map((h) => h.cov));
+        const status = r.protein_aa == null ? 'no protein'
+          : s.interpro_status !== 'FINISHED' ? 'unknown'
+          : best >= MIN_COVERAGE ? 'keeps'
+          : best > 0 ? `partial (${best}%)` : 'lacks';
+        const direction = !r.n_sig ? 'never significant' : r.n_same ? 'same' : 'opposite';
+        return { gene, isoform_id: r.isoform_id, isoform_number: r.isoform_number, main_domain: main.join(' / '), basis, status, direction };
+      });
+      const lacking = (r) => r.status !== 'keeps' && r.status !== 'unknown';
+      const contrast = rows.some((r) => r.status === 'keeps') && rows.some(lacking);
+      for (const r of rows) {
+        r.domain_hypothesis = r.direction === 'never significant' ? ''
+          : r.status === 'unknown' ? 'unknown'
+          : !contrast ? 'no domain difference'
+          : (r.direction === 'opposite' && lacking(r)) || (r.direction === 'same' && !lacking(r)) ? 'fits' : 'against';
+      }
+      out.push(...rows);
+    }
+    return out;
+  },
+});
+
+dash.calc('domain_gene', {
+  inputs: ['domain_test'],
+  title: 'Main-domain test, per gene',
+  description: 'fits = every significant isoform fits; strong = fits and at least one fitting isoform is opposite and lacks the main domain (the informative case); against = none fits; mixed = some fit; no domain difference = all tested isoforms keep it, or all lack it.',
+  fn: (domain_test) => {
+    const out = [];
+    for (const [gene, rs] of d3.group(domain_test, (r) => r.gene)) {
+      const fits = rs.filter((r) => r.domain_hypothesis === 'fits').length;
+      const against = rs.filter((r) => r.domain_hypothesis === 'against').length;
+      const strong = rs.filter((r) => r.domain_hypothesis === 'fits' && r.direction === 'opposite').length;
+      const verdict = !fits && !against ? 'no domain difference' : !against ? (strong ? 'strong' : 'fits') : !fits ? 'against' : 'mixed';
+      out.push({ gene, main_domain: rs[0].main_domain, fits, strong, against, verdict });
+    }
+    return out;
+  },
+});
+
+const redraw = () => { for (const n of ['heatmap', 'detail', 'sel-gene', 'sel-pairs', 'iso-struct', 'iso-prot', 'dom-legend']) dash.draw(n); };
+window.icRedraw = redraw;
+for (const el of document.querySelectorAll('#ic-min')) el.addEventListener('change', () => { window.icState.minPairs = +el.value; dash.draw('heatmap'); });
+for (const el of document.querySelectorAll('#ic-show')) el.addEventListener('change', () => { window.icState.show = el.value; dash.draw('heatmap'); });
+for (const el of document.querySelectorAll('#ic-q')) el.addEventListener('input', () => { window.icState.q = el.value.trim().toLowerCase(); dash.draw('heatmap'); });
+
+for (const [name, field] of [['n-genes', 'genes'], ['n-opp', 'genes_with_consistent_opposite'], ['n-lost', 'genes_with_domain_loss_hit']]) {
+  dash.draw(name, (el) => {
+    const s = dash.data('summary');
+    if (s.status === 'loading') return;
+    el.classList.remove('dash-skeleton');
+    el.textContent = s.status === 'ok' && s.data.length ? d3.format(',')(s.data[0][field]) : '—';
+  });
+}
+</script>
+
+<script>
+dash.draw('heatmap', (el) => {
+  const d = dash.data('consistency');
+  if (d.status === 'loading') return;
+  el.classList.remove('dash-skeleton');
+  if (d.status !== 'ok') {
+    const p = document.createElement('p');
+    p.textContent = d.status === 'error' ? 'The data file could not be loaded.' : '—';
+    el.replaceChildren(p);
+    return;
+  }
+  const S = window.icState;
+  const all = window.icGenes(d.data);
+  if (!S.gene && all.length) S.gene = all[0].gene;
+  const dg = dash.data('dbd_gene');
+  const dbdMap = new Map(dg.status === 'ok' ? dg.data.map((r) => [r.gene, r.verdict]) : []);
+  const mg = dash.data('domain_gene');
+  const domMap = new Map(mg.status === 'ok' ? mg.data.map((r) => [r.gene, r.verdict]) : []);
+  const genes = all.filter((g) => g.n >= S.minPairs
+    && (S.show === 'all' || (S.show === 'opp' && g.hasOpp) || (S.show === 'lost' && g.hasLost) || (S.show === 'tf' && dbdMap.has(g.gene))
+      || (S.show === 'strong' && domMap.get(g.gene) === 'strong')
+      || (S.show === 'domfit' && ['strong', 'fits'].includes(domMap.get(g.gene))))
+    && (!S.q || g.gene.toLowerCase().includes(S.q)));
+
+  el.replaceChildren();
+  if (!genes.length) {
+    const p = document.createElement('p');
+    p.textContent = 'No genes match these filters.';
+    el.append(p);
+    return;
+  }
+
+  const maxIso = d3.max(genes, (g) => d3.max(g.rows, (r) => r.isoform_number));
+  const svg = d3.select(el).append('svg').attr('role', 'img')
+    .attr('aria-label', `Heatmap of ${genes.length} asymmetric genes by isoform number: share of candidate pairs in which each isoform is significant, coloured by direction relative to the gene–gene correlation.`);
+
+  // measure labels
+  const probe = svg.append('g');
+  const nameW = d3.max(genes, (g) => probe.append('text').text(g.gene).node().getComputedTextLength());
+  const cntW = d3.max(genes, (g) => probe.append('text').text(g.n).node().getComputedTextLength());
+  const protW = probe.append('text').text('protein').node().getComputedTextLength();
+  const dbdW = Math.max(
+    probe.append('text').text('DBD test').node().getComputedTextLength(),
+    probe.append('text').text('✗ against').node().getComputedTextLength(),
+  );
+  const domW = Math.max(
+    probe.append('text').text('domain test').node().getComputedTextLength(),
+    probe.append('text').text('✓ strong').node().getComputedTextLength(),
+    dbdW,
+  );
+  probe.remove();
+  const cntX = Math.ceil(nameW + cntW + 14);
+  const protX = cntX + 10 + protW / 2;
+  const dbdX = cntX + 10 + protW + 12 + dbdW / 2;
+  const domX = cntX + 10 + protW + 12 + dbdW + 12 + domW / 2;
+  const labelW = Math.ceil(cntX + protW + dbdW + domW + 44);
+  const avail = el.clientWidth - labelW - 4;
+  const cell = Math.max(12, Math.min(26, Math.floor(avail / maxIso)));
+  const rowH = Math.max(14, Math.min(18, cell));
+  const top = 30;
+  const width = labelW + cell * maxIso + 4;
+  const height = top + rowH * genes.length + 4;
+  svg.attr('width', width).attr('height', height).attr('viewBox', `0 0 ${width} ${height}`);
+
+  // column header
+  svg.append('text').attr('class', 'muted').attr('x', labelW - 6).attr('y', 11).attr('text-anchor', 'end').text('Isoform →');
+  svg.append('text').attr('class', 'muted').attr('x', cntX).attr('y', top - 6).attr('text-anchor', 'end').text('pairs');
+  svg.append('text').attr('class', 'muted').attr('x', protX).attr('y', top - 6).attr('text-anchor', 'middle').text('protein');
+  svg.append('text').attr('class', 'muted').attr('x', dbdX).attr('y', top - 6).attr('text-anchor', 'middle').text('DBD test');
+  svg.append('text').attr('class', 'muted').attr('x', domX).attr('y', top - 6).attr('text-anchor', 'middle').text('domain test');
+  const step = cell < 16 ? 2 : 1;
+  for (let i = 1; i <= maxIso; i++) {
+    if ((i - 1) % step && i !== maxIso) continue;
+    svg.append('text').attr('class', 'muted').attr('x', labelW + (i - 0.5) * cell).attr('y', top - 6).attr('text-anchor', 'middle').text(i);
+  }
+
+  const tip = document.createElement('div');
+  tip.className = 'ic-tip';
+  tip.hidden = true;
+  el.append(tip);
+  const line = (k, v) => { const div = document.createElement('div'); const s = document.createElement('span'); s.className = 'k'; s.textContent = k + ' '; div.append(s, document.createTextNode(v)); return div; };
+  const showTip = (event, r) => {
+    const h = document.createElement('div');
+    const b = document.createElement('b'); b.textContent = `${r.gene} · isoform ${r.isoform_number}`; h.append(b);
+    const bits = [h, line('ID', r.isoform_id), line('Mean share', r.mean_share_pct + '%  ·  mean CPM ' + r.mean_cpm)];
+    if (!r.n_sig) bits.push(line('Significant', `never (tested in ${r.n_pairs_tested} pairs)`));
+    else if (r.n_same) bits.push(line('Significant, same sign', `${r.n_same} of ${r.n_pairs_tested} pairs (${r.pct_same}%)`));
+    else bits.push(line('Significant, opposite sign', `${r.n_opposite} of ${r.n_pairs_tested} pairs (${r.pct_opposite}%)`));
+    bits.push(line('Protein', r.protein_aa != null ? `${r.protein_aa} aa` : 'none'));
+    bits.push(line('Domains', r.domains || 'none found'));
+    if (r.domains_missing_vs_gene) bits.push(line('Lacks', r.domains_missing_vs_gene));
+    tip.replaceChildren(...bits);
+    tip.hidden = false;
+    const box = el.getBoundingClientRect();
+    let x = event.clientX - box.left + el.scrollLeft + 14;
+    let y = event.clientY - box.top + 14;
+    const tw = tip.offsetWidth, th = tip.offsetHeight;
+    if (x + tw > el.scrollLeft + el.clientWidth) x = Math.max(0, x - tw - 28);
+    if (y + th > el.clientHeight) y = Math.max(0, y - th - 28);
+    tip.style.left = x + 'px';
+    tip.style.top = y + 'px';
+  };
+  const hideTip = () => { tip.hidden = true; };
+  const select = (gene) => { window.icState.gene = gene; window.icRedraw(); };
+
+  genes.forEach((g, i) => {
+    const y = top + i * rowH;
+    const row = svg.append('g');
+    if (g.gene === S.gene) row.append('rect').attr('class', 'row-sel').attr('x', 0).attr('y', y).attr('width', width).attr('height', rowH);
+    row.append('rect').attr('class', 'row-hit').attr('x', 0).attr('y', y).attr('width', labelW).attr('height', rowH)
+      .on('click', () => select(g.gene));
+    row.append('text').attr('x', 2).attr('y', y + rowH / 2 + 4).text(g.gene).style('pointer-events', 'none')
+      .style('font-weight', g.gene === S.gene ? '600' : null);
+    row.append('text').attr('class', 'muted').attr('x', cntX).attr('y', y + rowH / 2 + 4).attr('text-anchor', 'end').text(g.n).style('pointer-events', 'none');
+    row.append('text').attr('class', g.coding === 'yes' ? null : 'muted').attr('x', protX).attr('y', y + rowH / 2 + 4).attr('text-anchor', 'middle')
+      .text(g.coding === 'yes' ? '✓' : g.coding === 'no' ? '✗' : '?').style('pointer-events', 'none');
+    const v = dbdMap.get(g.gene);
+    if (v) {
+      if (v === 'fits') {
+        row.append('rect').attr('class', 'dbd-fit').attr('x', dbdX - dbdW / 2 - 3).attr('y', y + 1).attr('width', dbdW + 6).attr('height', rowH - 2).attr('rx', 2);
+      }
+      row.append('text').attr('class', v === 'fits' ? null : 'muted').attr('x', dbdX).attr('y', y + rowH / 2 + 4).attr('text-anchor', 'middle')
+        .text({ fits: '✓ fits', mixed: '± mixed', against: '✗ against' }[v] || '–').style('pointer-events', 'none');
+    }
+    const dv = domMap.get(g.gene);
+    if (dv) {
+      if (dv === 'fits' || dv === 'strong') {
+        row.append('rect').attr('class', dv === 'strong' ? 'dbd-fit strong' : 'dbd-fit').attr('x', domX - domW / 2 - 3).attr('y', y + 1).attr('width', domW + 6).attr('height', rowH - 2).attr('rx', 2);
+      }
+      row.append('text').attr('class', dv === 'fits' || dv === 'strong' ? null : 'muted').attr('x', domX).attr('y', y + rowH / 2 + 4).attr('text-anchor', 'middle')
+        .style('font-weight', dv === 'strong' ? '600' : null)
+        .text({ strong: '✓ strong', fits: '✓ fits', mixed: '± mixed', against: '✗ against' }[dv] || '–').style('pointer-events', 'none');
+    }
+    for (const r of g.rows) {
+      const x = labelW + (r.isoform_number - 1) * cell;
+      row.append('rect').attr('class', 'cell ' + window.icBin(r))
+        .attr('x', x + 1).attr('y', y + 1).attr('width', cell - 2).attr('height', rowH - 2).attr('rx', 2)
+        .on('pointerenter pointermove', (e) => showTip(e, r))
+        .on('pointerleave', hideTip)
+        .on('click', () => select(g.gene));
+    }
+  });
+});
+
+dash.draw('sel-gene', (el) => {
+  const d = dash.data('consistency');
+  el.textContent = d.status === 'ok' ? (window.icGene(d.data) || '—') : '—';
+});
+
+dash.draw('sel-pairs', (el) => {
+  const d = dash.data('consistency');
+  const g = d.status === 'ok' ? window.icGene(d.data) : null;
+  const r = d.status === 'ok' && g ? d.data.find((x) => x.gene === g) : null;
+  if (r) el.setAttribute('data-where', 'gene=' + encodeURIComponent(g).replace(/=/g, '%3D'));
+  el.textContent = r ? r.n_candidate_pairs : '—';
+});
+
+dash.draw('detail', (tbody) => {
+  const d = dash.data('consistency');
+  tbody.replaceChildren();
+  if (d.status !== 'ok') {
+    if (d.status === 'error') {
+      const tr = tbody.insertRow(); const td = tr.insertCell(); td.colSpan = 18; td.className = 'l'; td.textContent = 'The data file could not be loaded.';
+    }
+    return;
+  }
+  const g = window.icGene(d.data);
+  const rows = d.data.filter((r) => r.gene === g).sort((a, b) => a.isoform_number - b.isoform_number);
+  const dt = dash.data('dbd_test');
+  const dbdRows = new Map(dt.status === 'ok' ? dt.data.map((r) => [r.isoform_id, r]) : []);
+  const mt = dash.data('domain_test');
+  const domRows = new Map(mt.status === 'ok' ? mt.data.map((r) => [r.isoform_id, r]) : []);
+  for (const r of rows) {
+    const tr = tbody.insertRow();
+    tr.setAttribute('data-key', encodeURIComponent(r.isoform_id));
+    const cells = [
+      [r.isoform_number, ''], [r.isoform_id, 'l id'], [r.mean_share_pct, ''], [r.mean_cpm, ''], [r.n_pairs_tested, ''],
+      [r.n_same, ''], [r.pct_same, ''], [r.n_opposite, ''], [r.pct_opposite, ''],
+      [r.protein_aa == null ? '' : r.protein_aa, ''], [r.interpro_status, 'l'], [r.domains, 'l'], [r.domains_missing_vs_gene, 'l'],
+    ];
+    const t = dbdRows.get(r.isoform_id);
+    cells.push([t ? t.dbd : '', 'l']);
+    cells.push([t ? t.hypothesis : '', 'l' + (t && t.hypothesis === 'fits' ? ' fit' : t && t.hypothesis === 'against' ? ' against' : '')]);
+    const m = domRows.get(r.isoform_id);
+    cells.push([m ? m.main_domain : '', 'l']);
+    cells.push([m ? m.status : '', 'l']);
+    cells.push([m ? m.domain_hypothesis : '', 'l' + (m && m.domain_hypothesis === 'fits' ? ' fit' : m && m.domain_hypothesis === 'against' ? ' against' : '')]);
+    for (const [v, cls] of cells) { const td = tr.insertCell(); td.className = cls; td.textContent = v; }
+  }
+});
+</script>
