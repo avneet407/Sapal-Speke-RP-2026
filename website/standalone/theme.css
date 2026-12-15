@@ -1,0 +1,65 @@
+/* Colours, spacing and fonts that the Claude dashboard normally supplies. Light and dark mode. */
+:root {
+  --font-anthropic-serif: Georgia, "Times New Roman", serif;
+  --cds-font-size-title: 28px;
+  --cds-font-size-heading: 18px;
+  --cds-font-size-body: 15px;
+  --cds-font-size-caption: 13px;
+  --cds-font-weight-medium: 600;
+  --cds-gap-xs: 4px;
+  --cds-gap-sm: 8px;
+  --cds-gap-md: 12px;
+  --cds-gap-lg: 20px;
+  --cds-pad-lg: 20px;
+  --cds-radius: 8px;
+
+  --color-bg: #f7f6f3;
+  --color-panel: #ffffff;
+  --color-fg: #1f1e1c;
+  --color-fg-muted: #5f5d58;
+  --color-border-line: #e2e0da;
+  --color-ok: #2f9e5b;
+  --cds-text-secondary: #6b6964;
+  --cds-chart-axis: #b9b6ae;
+  --cds-chart-muted: #b9b6ae;
+  --cds-border: #d8d5ce;
+  --cds-surface-popover: #ffffff;
+  --cds-shadow-popover: 0 4px 16px rgba(0, 0, 0, 0.12);
+  color-scheme: light dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-bg: #1c1b19;
+    --color-panel: #262523;
+    --color-fg: #ecebe7;
+    --color-fg-muted: #b3b0a8;
+    --color-border-line: #3a3935;
+    --color-ok: #4cbf7a;
+    --cds-text-secondary: #a19e96;
+    --cds-chart-axis: #5c5a55;
+    --cds-chart-muted: #5c5a55;
+    --cds-border: #45433f;
+    --cds-surface-popover: #2e2d2a;
+    --cds-shadow-popover: 0 4px 16px rgba(0, 0, 0, 0.5);
+  }
+}
+
+html { background: var(--color-bg); color: var(--color-fg); }
+body {
+  margin: 0;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-size: var(--cds-font-size-body);
+  line-height: 1.5;
+}
+.page { max-width: 1400px; margin: 0 auto; padding: 32px 24px 64px; }
+
+.dash-select {
+  font: inherit;
+  font-size: var(--cds-font-size-body);
+  color: var(--color-fg);
+  background-color: var(--color-bg);
+  border: 1px solid var(--color-border-line);
+  border-radius: var(--cds-radius);
+  padding: 6px 10px;
+}
+.dash-skeleton { opacity: 0.5; }

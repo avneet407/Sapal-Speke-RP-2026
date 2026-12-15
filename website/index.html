@@ -191,6 +191,7 @@
           <th data-field="pct_same">% same</th>
           <th data-field="n_opposite">Sig. opposite</th>
           <th data-field="pct_opposite">% opposite</th>
+          <th class="l" data-field="gene_cor_sig" title="Significant isoforms only: Spearman of the isoform's CPM vs its own gene's total CPM, 45 adults, BY FDR 5%">Correlates with own gene</th>
           <th data-field="protein_aa">Protein (aa)</th>
           <th class="l" data-field="interpro_status">InterPro scan</th>
           <th class="l" data-field="domains">Pfam domains</th>
@@ -213,6 +214,7 @@
       <li>No isoform is significant in both directions, so each cell is either blue, red or grey.</li>
       <li>“Lacks” compares Pfam domains only among the gene's tested isoforms. Two Pfam models for the same region (e.g. SIX3's Homeobox_KN and Homeodomain) can look like a loss when they are not; check the protein lengths and positions before trusting one.</li>
       <li>“No ORF in InterPro run” = no protein for that transcript in the stage 5a files (non-coding gene, or no CDS).</li>
+      <li>“Correlates with own gene” (significant isoforms only): Spearman of the isoform's CPM against its own gene's total CPM across the 45 adults, BY FDR 5% over all significant isoforms. The isoform is part of the gene total, so a positive rho is partly built in, especially for major isoforms.</li>
       <li>Consistent “same” isoforms are often major isoforms whose share follows their own gene's total; “opposite” isoforms are harder to explain that way.</li>
     </ul>
   </details>
@@ -764,7 +766,7 @@ dash.draw('detail', (tbody) => {
   tbody.replaceChildren();
   if (d.status !== 'ok') {
     if (d.status === 'error') {
-      const tr = tbody.insertRow(); const td = tr.insertCell(); td.colSpan = 18; td.className = 'l'; td.textContent = 'The data file could not be loaded.';
+      const tr = tbody.insertRow(); const td = tr.insertCell(); td.colSpan = 19; td.className = 'l'; td.textContent = 'The data file could not be loaded.';
     }
     return;
   }
@@ -780,6 +782,7 @@ dash.draw('detail', (tbody) => {
     const cells = [
       [r.isoform_number, ''], [r.isoform_id, 'l id'], [r.mean_share_pct, ''], [r.mean_cpm, ''], [r.n_pairs_tested, ''],
       [r.n_same, ''], [r.pct_same, ''], [r.n_opposite, ''], [r.pct_opposite, ''],
+      [r.gene_cor_sig ? `${r.gene_cor_sig} (rho ${r.gene_cor_rho})` : '', 'l'],
       [r.protein_aa == null ? '' : r.protein_aa, ''], [r.interpro_status, 'l'], [r.domains, 'l'], [r.domains_missing_vs_gene, 'l'],
     ];
     const t = dbdRows.get(r.isoform_id);

@@ -36,6 +36,27 @@ for pid, g in pfam_hits.groupby("protein_id"):
         doms.append((name, bool(dna)))
     prot_domains[pid] = doms
 
+# significant isoforms: does the isoform's CPM correlate with its own gene's total CPM?
+# Spearman across the 45 adult samples; BY FDR 5% over all significant isoforms tested here.
+sys.path.insert(0, str(root))
+from scipy.stats import spearmanr
+from functions.data_loading.expression_data import load_matrix, read_isoform_genes
+from functions.hypothesis_testing.fdr import benjamini_yekutieli_adjust
+matrix = load_matrix(root / "Long_Read_Data/expressed_isoforms_matrix.tsv")
+matrix = matrix[[c for c in matrix.columns if "_Adult_" in c]]
+isoform_gene = read_isoform_genes(root / "Long_Read_Data/expressed_isoforms.gtf").reindex(matrix.index)
+gene_total = matrix.groupby(isoform_gene, sort=False).sum()
+sig_iso = key[key.n_pairs_significant > 0]
+gene_cor = {}
+for _, r in sig_iso.iterrows():
+    rho, p = spearmanr(matrix.loc[r.isoform_id], gene_total.loc[r.gene])
+    gene_cor[r.isoform_id] = (rho, p)
+gc_ids = list(gene_cor)
+gc_adj = benjamini_yekutieli_adjust([gene_cor[i][1] for i in gc_ids])
+gene_cor = {i: (gene_cor[i][0], a) for i, a in zip(gc_ids, gc_adj)}
+print("isoform vs own gene:", len(matrix.columns), "adult samples,", len(gene_cor), "significant isoforms,",
+      sum(a < 0.05 for _, a in gene_cor.values()), "BY-significant")
+
 rows = []
 for gene, g in key.groupby("gene", sort=False):
     gene_doms = set()
@@ -67,12 +88,15 @@ for gene, g in key.groupby("gene", sort=False):
             "domains": ("; ".join(names) if scanned else f"InterPro scan {p[2].lower()}") if p else "no ORF in InterPro run",
             "interpro_status": p[2] if p else "no ORF",
             "domains_missing_vs_gene": "; ".join(missing),
+            "gene_cor_rho": round(float(gene_cor[r.isoform_id][0]), 3) if r.isoform_id in gene_cor else None,
+            "gene_cor_adj_p": float(gene_cor[r.isoform_id][1]) if r.isoform_id in gene_cor else None,
+            "gene_cor_sig": ("yes" if gene_cor[r.isoform_id][1] < 0.05 else "no") if r.isoform_id in gene_cor else "",
         })
 
 code = Path(__file__).read_text(encoding="utf-8")
 meta = [
     {"label": "build_consistency.py", "value": code, "type": "code", "lang": "python"},
-    {"label": "Input", "value": f"4_identifying_candidates/CSV/isoform_consistency_key_{tag}.csv; 5a_protein_sequence/CSV/interproscan_all_genes_*.csv"},
+    {"label": "Input", "value": f"4_identifying_candidates/CSV/isoform_consistency_key_{tag}.csv; 5a_protein_sequence/CSV/interproscan_all_genes_*.csv; Long_Read_Data/expressed_isoforms_matrix.tsv + .gtf (45 adults)"},
 ]
 out.write_text(json.dumps({"rows": rows, "meta": meta}), encoding="utf-8")
 print(len(rows), "rows", key.gene.nunique(), "genes")

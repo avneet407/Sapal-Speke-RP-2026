@@ -1,0 +1,153 @@
+\begin{landscape}
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{longtable}{>{\raggedright}p{1.9cm} r l >{\raggedright}p{2.2cm} >{\raggedright}p{1.9cm} >{\raggedright}p{3.0cm} l >{\raggedright}p{5.0cm} >{\raggedright}p{2.2cm} l}
+\caption{The 133 asymmetric genes. \emph{Pairs}: candidate pairs in which the gene is the asymmetric gene. \emph{TF?}: listed as a transcription factor by Lambert et al.\ (2018). Isoform numbers and counts refer to the isoforms tested (mean share $\geq$1.5\%). \emph{DNA-binding domain} and \emph{Isoforms $\pm$ DBD}: InterPro scan of each isoform's protein (isoforms lacking the domain in brackets; -- if no domain was detected). \emph{Mechanism} `DBD switch': at least one significant isoform lacks the DNA-binding domain that other isoforms have. \emph{Significant isoforms}: isoform numbers that are BY-significant (FDR 5\%) in at least one candidate pair; opp/same = correlation sign opposite to / same as the gene--gene correlation; mixed = both in different pairs. \emph{Evidence}: one point each for (i) a protein/domain difference that separates significant from non-significant isoforms, (ii) the key isoform significant in $\geq$50\% of $\geq$3 partners, (iii) a splice junction that perfectly separates them; 3 = strong, 2 = moderate, 0--1 = weak.}
+\label{tab:asymmetric_genes}\\
+\toprule
+\textbf{Gene} & \textbf{Pairs} & \textbf{TF?} & \textbf{DNA-binding domain} & \textbf{Isoforms $\pm$ DBD} & \textbf{Significant isoforms} & \textbf{Direction} & \textbf{Isoform difference} & \textbf{Mechanism} & \textbf{Evidence} \\
+\midrule
+\endfirsthead
+\multicolumn{10}{l}{\emph{Table \ref{tab:asymmetric_genes} continued}}\\
+\toprule
+\textbf{Gene} & \textbf{Pairs} & \textbf{TF?} & \textbf{DNA-binding domain} & \textbf{Isoforms $\pm$ DBD} & \textbf{Significant isoforms} & \textbf{Direction} & \textbf{Isoform difference} & \textbf{Mechanism} & \textbf{Evidence} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+MEF2C & 121 & Yes & MADS-box & +9 / $-$3 (1, 8, 12) & opp: 1, 8, 12; same: 2, 3 & Both & Sig. include DBD-lacking; Sig. 102--462 aa vs others 269--462 aa (some shared); junction J1 separates & DBD switch & Strong \tabularnewline
+MITF & 40 & Yes & bHLH & +8 / $-$0 & same: 4 & Same & Same protein as non-sig. isoform(s) & TF, other change & Weak \tabularnewline
+EBF1 & 33 & Yes & COE DNA-binding & +8 / $-$0 & same: 1 & Same & Same protein as non-sig. isoform(s); junction J6 separates & TF, other change & Moderate \tabularnewline
+NEUROD6 & 25 & Yes & bHLH & +6 / $-$0 & opp: 2; same: 1 & Both & Sig. 326--337 aa vs others 231--326 aa (some shared) & TF, other change & Weak \tabularnewline
+SIX3 & 9 & Yes & SIX SD domain;Homeodomain;Homeodomain (KN) & +6 / $-$2 (5, 7) & opp: 3; same: 1 & Both & Sig. 123--332 aa vs others 53--254 aa & TF, other change & Weak \tabularnewline
+FOXP1 & 8 & Yes & Forkhead & +2 / $-$1 (2) & opp: 3; same: 1 & Both & Sig. 676--679 aa vs others 380 aa; junction J1 separates & TF, other change & Moderate \tabularnewline
+IRF3 & 7 & Yes & IRF DNA-binding & +9 / $-$4 (3, 5, 9, 11) & same: 1 & Same & Sig. 392 aa vs others 183--427 aa; junction J4 separates & TF, other change & Moderate \tabularnewline
+SOX5 & 7 & Yes & HMG box (SOX) & +9 / $-$1 (4) & opp: 3 & Opposite & Sig. isoforms non-coding; junction J33 separates & TF, other change & Moderate \tabularnewline
+FEZF2 & 6 & Yes & C2H2 ZF (not detected) & -- & same: 1, 3 & Same & Sig. 134--164 aa vs others 38--459 aa (some shared); junction J2 separates & TF, other change & Moderate \tabularnewline
+CPEB1 & 3 & Yes & Unknown (not detected) & -- & same: 1, 9 & Same & Same protein as non-sig. isoform(s) & TF, other change & Weak \tabularnewline
+MYRF & 3 & Yes & NDT80 DNA-binding & +3 / $-$4 (2, 5, 6, 7) & same: 1 & Same & Sig. 1095 aa vs others 185--1151 aa; junction J4 separates & TF, other change & Moderate \tabularnewline
+NFYB & 2 & Yes & NF-Y histone fold & +9 / $-$0 & opp: 5 & Opposite & Same protein as non-sig. isoform(s) & TF, other change & Weak \tabularnewline
+TCF4 & 2 & Yes & bHLH & +9 / $-$0 & opp: 2; same: 1 & Both & Sig. 502--671 aa vs others 498--671 aa (some shared) & TF, other change & Weak \tabularnewline
+USF2 & 2 & Yes & bHLH & +6 / $-$3 (2, 4, 6) & same: 1, 3 & Same & Sig. 279--346 aa vs others 101--351 aa (some shared) & TF, other change & Weak \tabularnewline
+ELF1 & 1 & Yes & Ets & +4 / $-$0 & opp: 1 & Opposite & Same protein as non-sig. isoform(s) & TF, other change & Weak \tabularnewline
+SATB2 & 1 & Yes & CUT (SATB CUTL);CUT;Homeodomain & +13 / $-$1 (14) & same: 1 & Same & Same protein as non-sig. isoform(s) & TF, other change & Weak \tabularnewline
+TCF7L2 & 1 & Yes & HMG box (TCF/LEF) & +16 / $-$0 & same: 11 & Same & Sig. 300 aa vs others 299--644 aa & TF, other change & Weak \tabularnewline
+\midrule
+RBM25 & 24 & No & -- & -- & opp: 1; same: 2 & Both & Sig. 300--843 aa vs others 243--315 aa; junction J14 separates & RNA-binding & Strong \tabularnewline
+NOVA1 & 22 & No & -- & -- & opp: 6; same: 1, 4 & Both & Sig. 120--506 aa vs others 151--385 aa & RNA-binding & Moderate \tabularnewline
+HNRNPA2B1 & 20 & No & -- & -- & opp: 4, 7, 8 & Opposite & Same protein as non-sig. isoform(s); junction J4 separates & RNA-binding & Moderate \tabularnewline
+RBFOX2 & 20 & No & -- & -- & same: 9, 11 & Same & Sig. 362--398 aa vs others 102--447 aa & RNA-binding & Moderate \tabularnewline
+CELF2 & 16 & No & -- & -- & opp: 4; same: 3 & Both & Sig. 488--514 aa vs others 490--521 aa; junction J14 separates & RNA-binding & Strong \tabularnewline
+RBFOX1 & 13 & No & -- & -- & same: 5, 8 & Same & Sig. 354--425 aa vs others 374--459 aa; junction J9 separates & RNA-binding & Strong \tabularnewline
+FXR1 & 10 & No & -- & -- & opp: 1; same: 2 & Both & Sig. 535--621 aa vs others 539--568 aa & RNA-binding & Moderate \tabularnewline
+QKI & 10 & No & -- & -- & opp: 7 & Opposite & Sig. isoforms non-coding; junction J1 separates & RNA-binding & Moderate \tabularnewline
+SRSF5 & 10 & No & -- & -- & opp: 1, 7; same: 4 & Both & Sig. 124--272 aa vs others 124--272 aa (some shared); junction J24 separates & RNA-binding & Moderate \tabularnewline
+HNRNPM & 9 & No & -- & -- & same: 1 & Same & Sig. 730 aa vs others 507--723 aa & RNA-binding & Moderate \tabularnewline
+HNRNPF & 8 & No & -- & -- & same: 4 & Same & Same protein as non-sig. isoform(s); junction J4 separates & RNA-binding & Moderate \tabularnewline
+XRN2 & 8 & No & -- & -- & same: 1 & Same & Sig. 950 aa vs others 370--896 aa & RNA-binding & Moderate \tabularnewline
+ZRANB2 & 6 & No & -- & -- & opp: 2; same: 1 & Both & Sig. 228--330 aa vs others 228--320 aa (some shared) & RNA-binding & Weak \tabularnewline
+ELAVL4 & 4 & No & -- & -- & same: 6, 7 & Same & Sig. 373--379 aa vs others 346--385 aa & RNA-binding & Moderate \tabularnewline
+HNRNPU & 3 & No & -- & -- & same: 3 & Same & Sig. isoforms non-coding; junction J19 separates & RNA-binding & Moderate \tabularnewline
+KHDRBS2 & 3 & No & -- & -- & same: 2 & Same & Same protein as non-sig. isoform(s) & RNA-binding & Weak \tabularnewline
+KHDRBS2-OT1 & 3 & No & -- & -- & same: 5 & Same & Sig. isoforms non-coding; junction J15 separates & RNA-binding & Moderate \tabularnewline
+RBM5 & 3 & No & -- & -- & opp: 2; same: 7, 8 & Both & Sig. 493--815 aa vs others 272--643 aa & RNA-binding & Weak \tabularnewline
+HNRNPC & 2 & No & -- & -- & opp: 3 & Opposite & Same protein as non-sig. isoform(s) & RNA-binding & Weak \tabularnewline
+KHDRBS3 & 2 & No & -- & -- & same: 7 & Same & Same protein as non-sig. isoform(s); junction J13 separates & RNA-binding & Weak \tabularnewline
+SRSF11 & 2 & No & -- & -- & same: 1 & Same & Same protein as non-sig. isoform(s) & RNA-binding & Weak \tabularnewline
+HNRNPH1 & 1 & No & -- & -- & opp: 2 & Opposite & Same protein as non-sig. isoform(s); junction J1 separates & RNA-binding & Weak \tabularnewline
+HNRNPH3 & 1 & No & -- & -- & opp: 10 & Opposite & Sig. 209 aa vs others 215--346 aa & RNA-binding & Weak \tabularnewline
+PTBP2 & 1 & No & -- & -- & same: 7 & Same & Same protein as non-sig. isoform(s) & RNA-binding & Weak \tabularnewline
+RSRC1 & 1 & No & -- & -- & same: 3 & Same & Same protein as non-sig. isoform(s) & RNA-binding & Weak \tabularnewline
+SF1 & 1 & No & -- & -- & opp: 5 & Opposite & Same protein as non-sig. isoform(s); junction J2 separates & RNA-binding & Weak \tabularnewline
+SFPQ & 1 & No & -- & -- & same: 4 & Same & Sig. 108 aa vs others 109--351 aa; junction J20 separates & RNA-binding & Moderate \tabularnewline
+SRSF1 & 1 & No & -- & -- & opp: 8 & Opposite & Same protein as non-sig. isoform(s) & RNA-binding & Weak \tabularnewline
+CACNB2 & 86 & No & -- & -- & opp: 1, 3; same: 2, 4 & Both & Sig. 398--660 aa vs others 279--632 aa (some shared) & Non-TF protein change & Weak \tabularnewline
+NRXN1 & 72 & No & -- & -- & same: 1 & Same & Sig. 1477 aa vs others 139--1507 aa; junction J26 separates & Non-TF protein change & Strong \tabularnewline
+TTC12 & 39 & No & -- & -- & same: 7 & Same & Sig. 425 aa vs others 311--756 aa; junction J6 separates & Non-TF protein change & Strong \tabularnewline
+MEG3 & 36 & No & -- & -- & opp: 2; same: 3, 4 & Both & Sig. 106 aa vs others 113 aa; junction J4 separates & Non-TF protein change & Strong \tabularnewline
+CACNA1G-AS1 & 28 & No & -- & -- & opp: 1; same: 2 & Both & Sig. 133--135 aa vs others 179 aa & Non-TF protein change & Moderate \tabularnewline
+MAD1L1 & 26 & No & -- & -- & opp: 1; same: 7, 8 & Both & Sig. 174--718 aa vs others 447--764 aa (some shared); junction J5 separates & Non-TF protein change & Moderate \tabularnewline
+SATB2-AS1 & 23 & No & -- & -- & opp: 10; same: 1, 7, 11 & Both & Sig. 129 aa vs others 76--100 aa; junction J8 separates & Non-TF protein change & Strong \tabularnewline
+RBL2 & 21 & No & -- & -- & opp: 7; same: 1 & Both & Sig. 256--1139 aa vs others 91--629 aa; junction J13 separates & Non-TF protein change & Strong \tabularnewline
+CHADL & 19 & No & -- & -- & opp: 3, 4, 5 & Opposite & Sig. 152 aa vs others 122--762 aa; junction J9 separates & Non-TF protein change & Strong \tabularnewline
+DGKZ & 17 & No & -- & -- & same: 5, 7, 8 & Same & Sig. 447--1176 aa vs others 286--946 aa; junction J2 separates & Non-TF protein change & Strong \tabularnewline
+AKT3 & 14 & No & -- & -- & opp: 7 & Opposite & Sig. 247 aa vs others 395--479 aa; junction J15 separates & Non-TF protein change & Strong \tabularnewline
+GAD2 & 13 & No & -- & -- & same: 5 & Same & Sig. 188 aa vs others 128--585 aa; junction J13 separates & Non-TF protein change & Strong \tabularnewline
+HDAC2-AS2 & 11 & No & -- & -- & opp: 2 & Opposite & Sig. 23 aa; junction J2 separates & Non-TF protein change & Strong \tabularnewline
+CACNA1D & 10 & No & -- & -- & opp: 6 & Opposite & Sig. 208 aa vs others 100--1885 aa; junction J59 separates & Non-TF protein change & Strong \tabularnewline
+SNAP91 & 10 & No & -- & -- & same: 2, 5 & Same & Sig. 902--907 aa vs others 900--907 aa (some shared) & Non-TF protein change & Weak \tabularnewline
+DLX6-AS1 & 7 & No & -- & -- & same: 2 & Same & Sig. 110 aa; junction J4 separates & Non-TF protein change & Strong \tabularnewline
+ENKD1 & 7 & No & -- & -- & opp: 2 & Opposite & Sig. 136 aa vs others 104--346 aa & Non-TF protein change & Moderate \tabularnewline
+FHIT & 7 & No & -- & -- & opp: 2, 5, 9; same: 3, 8 & Both & Sig. 124--147 aa vs others 104--147 aa (some shared) & Non-TF protein change & Weak \tabularnewline
+EPCAM & 6 & No & -- & -- & opp: 2, 3; same: 1 & Both & Sig. 96--342 aa vs others 307 aa & Non-TF protein change & Moderate \tabularnewline
+LINC00461 & 6 & No & -- & -- & opp: 2, 3; same: 1, 8 & Both & Sig. 23 aa & Non-TF protein change & Moderate \tabularnewline
+CACNA2D3 & 5 & No & -- & -- & opp: 2, 3 & Opposite & Sig. 493--518 aa vs others 100--997 aa (some shared) & Non-TF protein change & Weak \tabularnewline
+LINC01821 & 5 & No & -- & -- & opp: 1; same: 6, 11 & Both & Sig. 246 aa; junction J2 separates & Non-TF protein change & Strong \tabularnewline
+CACNG2-DT & 4 & No & -- & -- & opp: 4; same: 5 & Both & Sig. 141 aa vs others 103--144 aa; junction J8 separates & Non-TF protein change & Strong \tabularnewline
+PCDH9 & 4 & No & -- & -- & opp: 1 & Opposite & Sig. 1032 aa vs others 1161--1237 aa; junction J8 separates & Non-TF protein change & Strong \tabularnewline
+SORCS3 & 4 & No & -- & -- & same: 1 & Same & Sig. 1222 aa vs others 96--1144 aa & Non-TF protein change & Moderate \tabularnewline
+CACNA1G & 3 & No & -- & -- & same: 1 & Same & Sig. 2377 aa vs others 187--921 aa; junction J3 separates & Non-TF protein change & Strong \tabularnewline
+CACNA2D1 & 3 & No & -- & -- & opp: 3; same: 1 & Both & Sig. 601--1091 aa vs others 243--601 aa (some shared) & Non-TF protein change & Weak \tabularnewline
+CACNB4 & 3 & No & -- & -- & opp: 10; same: 4 & Both & Sig. 520 aa vs others 147--502 aa; junction J1 separates & Non-TF protein change & Strong \tabularnewline
+GPHN & 3 & No & -- & -- & opp: 5; same: 1 & Both & Sig. 755--769 aa vs others 419--788 aa (some shared) & Non-TF protein change & Weak \tabularnewline
+GUSB & 2 & No & -- & -- & same: 1 & Same & Sig. 651 aa vs others 144--600 aa; junction J9 separates & Non-TF protein change & Moderate \tabularnewline
+LINC02406 & 2 & No & -- & -- & opp: 1 & Opposite & Sig. 101 aa; junction J1 separates & Non-TF protein change & Moderate \tabularnewline
+MAPT & 2 & No & -- & -- & opp: 3; same: 2 & Both & Sig. 381--383 aa vs others 84--412 aa (some shared) & Non-TF protein change & Weak \tabularnewline
+RABGAP1L & 2 & No & -- & -- & opp: 3; same: 1 & Both & Sig. 256--370 aa vs others 304--1051 aa; junction J24 separates & Non-TF protein change & Moderate \tabularnewline
+CORO7 & 1 & No & -- & -- & opp: 6 & Opposite & Sig. 667 aa vs others 190--925 aa; junction J1 separates & Non-TF protein change & Moderate \tabularnewline
+ENSG00000262879 & 1 & No & -- & -- & opp: 3 & Opposite & Sig. 149 aa vs others 99--105 aa; junction J5 separates & Non-TF protein change & Moderate \tabularnewline
+ENSG00000286353 & 1 & No & -- & -- & same: 6 & Same & Sig. 99 aa; junction J8 separates & Non-TF protein change & Moderate \tabularnewline
+L3MBTL2 & 1 & No & -- & -- & opp: 12 & Opposite & Sig. 110 aa vs others 394--705 aa; junction J4 separates & Non-TF protein change & Moderate \tabularnewline
+PPP1R13B & 1 & No & -- & -- & same: 3 & Same & Sig. 100 aa vs others 111--774 aa & Non-TF protein change & Weak \tabularnewline
+SEMA6D & 1 & No & -- & -- & same: 1 & Same & Sig. 736 aa vs others 413--1073 aa; junction J4 separates & Non-TF protein change & Moderate \tabularnewline
+THBS3-AS1 & 1 & No & -- & -- & same: 14 & Same & Sig. 9 aa vs others 41--197 aa & Non-TF protein change & Weak \tabularnewline
+PART1 & 96 & No & -- & -- & same: 1 & Same & Sig. isoforms non-coding & Same protein / UTR & Weak \tabularnewline
+ENSG00000286934 & 47 & No & -- & -- & same: 1 & Same & Sig. isoforms non-coding & Same protein / UTR & Weak \tabularnewline
+RFTN2 & 42 & No & -- & -- & opp: 3, 4 & Opposite & Sig. isoforms non-coding; junction J1 separates & Same protein / UTR & Moderate \tabularnewline
+R3HDM2 & 35 & No & -- & -- & same: 4, 8 & Same & Same protein as non-sig. isoform(s) & Same protein / UTR & Weak \tabularnewline
+PTK2B & 30 & No & -- & -- & same: 2 & Same & Same protein as non-sig. isoform(s) & Same protein / UTR & Weak \tabularnewline
+CACNG3 & 13 & No & -- & -- & opp: 5; same: 1 & Both & Same protein as non-sig. isoform(s) & Same protein / UTR & Weak \tabularnewline
+CLU & 13 & No & -- & -- & opp: 3 & Opposite & Same protein as non-sig. isoform(s); junction J7 separates & Same protein / UTR & Moderate \tabularnewline
+ENSG00000262267 & 9 & No & -- & -- & same: 9 & Same & Sig. isoforms non-coding; junction J8 separates & Same protein / UTR & Moderate \tabularnewline
+CACHD1 & 7 & No & -- & -- & same: 3 & Same & Same protein as non-sig. isoform(s); junction J4 separates & Same protein / UTR & Moderate \tabularnewline
+ENSG00000228566 & 7 & No & -- & -- & opp: 2; same: 1 & Both & Sig. isoforms non-coding; junction J29 separates & Same protein / UTR & Moderate \tabularnewline
+ENSG00000257918 & 7 & No & -- & -- & opp: 1; same: 5 & Both & Same protein as non-sig. isoform(s); junction J4 separates & Same protein / UTR & Moderate \tabularnewline
+NEGR1 & 7 & No & -- & -- & same: 1 & Same & Same protein as non-sig. isoform(s) & Same protein / UTR & Weak \tabularnewline
+RGS5 & 7 & No & -- & -- & opp: 3 & Opposite & Sig. isoforms non-coding; junction J1 separates & Same protein / UTR & Moderate \tabularnewline
+CACNG8 & 6 & No & -- & -- & opp: 2 & Opposite & Sig. isoforms non-coding; junction J1 separates & Same protein / UTR & Moderate \tabularnewline
+MIR100HG & 6 & No & -- & -- & opp: 2; same: 3 & Both & Same protein as non-sig. isoform(s); junction J5 separates & Same protein / UTR & Moderate \tabularnewline
+NGEF & 6 & No & -- & -- & same: 1 & Same & Same protein as non-sig. isoform(s) & Same protein / UTR & Weak \tabularnewline
+CACNB1 & 5 & No & -- & -- & same: 3 & Same & Same protein as non-sig. isoform(s) & Same protein / UTR & Weak \tabularnewline
+ENSG00000235020 & 5 & No & -- & -- & same: 1 & Same & Sig. isoforms non-coding & Same protein / UTR & Weak \tabularnewline
+ENSG00000251600 & 4 & No & -- & -- & same: 5 & Same & Same protein as non-sig. isoform(s) & Same protein / UTR & Weak \tabularnewline
+GFOD2 & 4 & No & -- & -- & same: 2 & Same & Same protein as non-sig. isoform(s) & Same protein / UTR & Weak \tabularnewline
+SLC39A8 & 4 & No & -- & -- & same: 2 & Same & Same protein as non-sig. isoform(s) & Same protein / UTR & Weak \tabularnewline
+GLT8D1 & 3 & No & -- & -- & opp: 2, 4 & Opposite & Same protein as non-sig. isoform(s) & Same protein / UTR & Weak \tabularnewline
+B3GAT1-DT & 2 & No & -- & -- & same: 1 & Same & Same protein as non-sig. isoform(s) & Same protein / UTR & Weak \tabularnewline
+BDNF-AS & 2 & No & -- & -- & opp: 13 & Opposite & Sig. isoforms non-coding; junction J1 separates & Same protein / UTR & Weak \tabularnewline
+PPP1R16B & 2 & No & -- & -- & opp: 2 & Opposite & Sig. isoforms non-coding; junction J1 separates & Same protein / UTR & Weak \tabularnewline
+SNORC & 2 & No & -- & -- & same: 1 & Same & Sig. isoforms non-coding & Same protein / UTR & Weak \tabularnewline
+TMEM219 & 2 & No & -- & -- & opp: 4 & Opposite & Same protein as non-sig. isoform(s) & Same protein / UTR & Weak \tabularnewline
+CNTN4 & 1 & No & -- & -- & same: 1 & Same & Same protein as non-sig. isoform(s) & Same protein / UTR & Weak \tabularnewline
+ENSG00000240291 & 1 & No & -- & -- & same: 5 & Same & Sig. isoforms non-coding & Same protein / UTR & Weak \tabularnewline
+ENSG00000257711 & 1 & No & -- & -- & same: 2 & Same & Sig. isoforms non-coding; junction J1 separates & Same protein / UTR & Weak \tabularnewline
+ENSG00000287252 & 1 & No & -- & -- & same: 2 & Same & Same protein as non-sig. isoform(s); junction J7 separates & Same protein / UTR & Weak \tabularnewline
+KCNS1 & 1 & No & -- & -- & same: 2 & Same & Same protein as non-sig. isoform(s); junction J10 separates & Same protein / UTR & Weak \tabularnewline
+LRFN5 & 1 & No & -- & -- & same: 2 & Same & Same protein as non-sig. isoform(s) & Same protein / UTR & Weak \tabularnewline
+MCHR1 & 1 & No & -- & -- & same: 1 & Same & Same protein as non-sig. isoform(s); junction J1 separates & Same protein / UTR & Weak \tabularnewline
+MEF2C-AS1 & 1 & No & -- & -- & same: 8 & Same & Sig. isoforms non-coding & Same protein / UTR & Weak \tabularnewline
+NR2F1-AS1 & 1 & No & -- & -- & same: 1 & Same & Sig. isoforms non-coding & Same protein / UTR & Weak \tabularnewline
+RANGAP1 & 1 & No & -- & -- & same: 2 & Same & Same protein as non-sig. isoform(s) & Same protein / UTR & Weak \tabularnewline
+TCAIM & 1 & No & -- & -- & same: 1 & Same & Same protein as non-sig. isoform(s); junction J5 separates & Same protein / UTR & Weak \tabularnewline
+VPS29 & 1 & No & -- & -- & opp: 7 & Opposite & Sig. isoforms non-coding; junction J2 separates & Same protein / UTR & Weak \tabularnewline
+ENSG00000287814 & 60 & No & -- & -- & opp: 2; same: 1 & Both & Non-coding gene; junction J1 separates & Non-coding gene & Moderate \tabularnewline
+ENSG00000228999 & 20 & No & -- & -- & opp: 7, 12, 16, 17, 18, 19; same: 2, 3 & Both & Non-coding gene & Non-coding gene & Weak \tabularnewline
+LINC02552 & 5 & No & -- & -- & same: 5, 6 & Same & Non-coding gene; junction J6 separates & Non-coding gene & Moderate \tabularnewline
+ENSG00000272128 & 4 & No & -- & -- & opp: 2; same: 1 & Both & Non-coding gene & Non-coding gene & Weak \tabularnewline
+ENSG00000255087 & 3 & No & -- & -- & same: 1 & Same & Non-coding gene & Non-coding gene & Weak \tabularnewline
+ENSG00000231769 & 2 & No & -- & -- & same: 2 & Same & Non-coding gene & Non-coding gene & Weak \tabularnewline
+ENSG00000227741 & 1 & No & -- & -- & same: 3, 4, 5 & Same & Non-coding gene & Non-coding gene & Weak \tabularnewline
+ENSG00000274400 & 1 & No & -- & -- & opp: 2; same: 1 & Both & Non-coding gene & Non-coding gene & Weak \tabularnewline
+PKD2L2-DT & 1 & No & -- & -- & opp: 3 & Opposite & Non-coding gene; junction J10 separates & Non-coding gene & Weak \tabularnewline
+\end{longtable}
+\end{landscape}
