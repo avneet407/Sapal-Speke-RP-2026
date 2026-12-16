@@ -7,7 +7,7 @@ handed to submitting_to_InterPro.submit_sequences. With --all-genes, every gene 
 passes the gene CPM filter is submitted instead, with all of its isoforms that pass the
 isoform share filter (the same filters as step 3a; about 2,350 distinct proteins). That function records every
 isoform in the job database, de-duplicates identical proteins (including ones
-already scanned), queues them, and sends the first batch (max 30 jobs at once).
+already scanned), queues them, and sends the first jobs (max 30 at once; later checks refill free slots).
 
 The remaining queued jobs are sent, and results collected, by the normal check step:
     python 5a_protein_sequence/submitting_to_InterPro.py check --watch

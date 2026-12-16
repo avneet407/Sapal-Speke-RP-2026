@@ -6,7 +6,7 @@ needs to be copied or reparsed:
     python 5a_protein_sequence/submitting_to_InterPro.py
     python 5a_protein_sequence/submitting_to_InterPro.py submit MEF2C 1 2 --email you@example.org
     python 5a_protein_sequence/submitting_to_InterPro.py check
-    python 5a_protein_sequence/submitting_to_InterPro.py check --watch --poll-interval 300
+    python 5a_protein_sequence/submitting_to_InterPro.py check --watch --poll-interval 150
     python 5a_protein_sequence/submitting_to_InterPro.py export --gene MEF2C
     python 5a_protein_sequence/submitting_to_InterPro.py export
 
@@ -78,7 +78,7 @@ class InterProConfig:
     base_url: str = API_BASE_URL
     max_active_jobs: int = API_MAX_JOBS
     submission_delay_seconds: float = 1.0
-    poll_interval_seconds: float = 300.0
+    poll_interval_seconds: float = 150.0
     request_timeout_seconds: float = 60.0
     retry_attempts: int = 3
     retry_backoff_seconds: float = 2.0
@@ -416,7 +416,7 @@ def submit_sequences(
     client: InterProScanClient | None = None,
     retry_failed: bool = False,
 ) -> dict[str, Any]:
-    """Persist isoforms, deduplicate sequences, and submit one allowed job batch.
+    """Persist isoforms, deduplicate sequences, and submit jobs up to the active-job limit.
 
     ``proteins_by_rank`` is returned by ``identify_protein_seq.get_ranked_isoform_proteins``:
     rank -> (transcript ID, amino-acid sequence). Identical sequences share one
@@ -529,7 +529,7 @@ def _requeue_unknown_submissions(
 
     These jobs never got a job ID, so their results could never be collected even
     if EBI did accept them; sending them again at worst duplicates a job on EBI's
-    side. Left alone they count as active and would block every later batch.
+    side. Left alone they count as active and would hold slots that new jobs could use.
     """
     now = _utc_now()
     unknown = connection.execute(
@@ -576,12 +576,16 @@ def _dispatch_queued(
     config: InterProConfig,
     client: InterProScanClient,
 ) -> list[str]:
-    """Submit at most one batch, and only when no previous batch is outstanding."""
+    """Top up to max_active_jobs: submit as many queued jobs as there are free slots.
+
+    Every ACTIVE_STATUSES job (including ones whose submission or status is uncertain)
+    takes a slot, so the number of jobs at EBI never exceeds max_active_jobs."""
     initialize_database(db_path)
     with _database(db_path) as connection:
         connection.execute("BEGIN IMMEDIATE")
         _requeue_unknown_submissions(connection, config)
-        if _active_job_count(connection):
+        free_slots = config.max_active_jobs - _active_job_count(connection)
+        if free_slots <= 0:
             return []
         rows = connection.execute(
             """
@@ -592,7 +596,7 @@ def _dispatch_queued(
             ORDER BY j.id
             LIMIT ?
             """,
-            (config.max_active_jobs,),
+            (free_slots,),
         ).fetchall()
         for row in rows:
             connection.execute(
@@ -1161,7 +1165,7 @@ def check_jobs(
     client: InterProScanClient | None = None,
     watch: bool = False,
 ) -> dict[str, int]:
-    """Check recorded jobs, retrieve completed results, and advance queued batches.
+    """Check recorded jobs, retrieve completed results, and refill free job slots from the queue.
 
     With ``watch=False`` this makes one status pass and returns. ``watch=True``
     prints counts on each pass and checks until jobs finish or, in a terminal,
@@ -2060,7 +2064,7 @@ def main(argv: list[str] | None = None) -> int:
     submit_parser.add_argument("--db", type=Path, default=DEFAULT_DB_PATH)
     submit_parser.add_argument("--max-active-jobs", type=int, default=API_MAX_JOBS)
     submit_parser.add_argument("--submission-delay", type=float, default=1.0)
-    submit_parser.add_argument("--poll-interval", type=float, default=300.0)
+    submit_parser.add_argument("--poll-interval", type=float, default=150.0)
     submit_parser.add_argument("--request-timeout", type=float, default=60.0)
 
     check_parser = subparsers.add_parser(
@@ -2070,7 +2074,7 @@ def main(argv: list[str] | None = None) -> int:
     check_parser.add_argument("--watch", action="store_true")
     check_parser.add_argument("--max-active-jobs", type=int, default=API_MAX_JOBS)
     check_parser.add_argument("--submission-delay", type=float, default=1.0)
-    check_parser.add_argument("--poll-interval", type=float, default=300.0)
+    check_parser.add_argument("--poll-interval", type=float, default=150.0)
     check_parser.add_argument("--request-timeout", type=float, default=60.0)
 
     export_parser = subparsers.add_parser(
