@@ -28,6 +28,7 @@ ROOT_FOLDER = Path(__file__).resolve().parents[2]   # the Sapal-Speke-RP-2026 fo
 sys.path.insert(0, str(ROOT_FOLDER))                # so "from functions..." works from any folder
 
 from functions.data_loading.expression_data import load_matrix, read_isoform_genes
+from functions.filtering.expression_filters import expressed_genes, filter_isoforms
 from functions.spearman.spearman import correlation
 
 
@@ -164,21 +165,15 @@ def main():
 
     isoform_gene = read_isoform_genes(ROOT_FOLDER / GTF_PATH)[expression.index]
     gene_cpm = expression.groupby(isoform_gene, sort=False).sum()
-    fraction_expressed = (gene_cpm > MIN_CPM).mean(axis=1)
-    kept_genes = gene_cpm.index[
-        fraction_expressed >= MIN_FRACTION_SAMPLES
-    ]
+    kept_genes = expressed_genes(gene_cpm, MIN_CPM, MIN_FRACTION_SAMPLES)
+    mean_share_pct = filter_isoforms(expression, isoform_gene, kept_genes, MIN_SHARE * 100)
 
-    kept_isoforms = expression.loc[isoform_gene.isin(kept_genes)]
-    kept_isoform_gene = isoform_gene.loc[kept_isoforms.index]
-    own_gene_cpm = gene_cpm.loc[kept_isoform_gene].set_axis(kept_isoforms.index)
+    # Per-sample % shares of the kept isoforms, out of their gene's full total
+    kept_isoforms = expression.loc[mean_share_pct.index]
+    isoform_gene = isoform_gene.loc[kept_isoforms.index]
+    own_gene_cpm = gene_cpm.loc[isoform_gene].set_axis(kept_isoforms.index)
     shares = kept_isoforms.div(own_gene_cpm.where(own_gene_cpm > 0)) * 100
-    mean_share_pct = shares.mean(axis=1)
-    share_filter = mean_share_pct >= MIN_SHARE * 100
-    shares = shares.loc[share_filter]
-    mean_share_pct = mean_share_pct.loc[share_filter]
-    mean_isoform_cpm = kept_isoforms.mean(axis=1).loc[share_filter]
-    isoform_gene = kept_isoform_gene.loc[share_filter]
+    mean_isoform_cpm = kept_isoforms.mean(axis=1)
 
     isoforms_by_gene = {}
     for gene_id in kept_genes:

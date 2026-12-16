@@ -48,6 +48,7 @@ ROOT_FOLDER = Path(__file__).resolve().parents[2]   # the Sapal-Speke-RP-2026 fo
 sys.path.insert(0, str(ROOT_FOLDER))                # so "from functions..." works from any folder
 
 from functions.data_loading.expression_data import load_matrix, read_isoform_genes, region_of
+from functions.filtering.expression_filters import expressed_genes, filter_isoforms
 
 
 # --- Settings (change these, not the code below) ---------------------------
@@ -80,12 +81,8 @@ def filtered_isoform_expression():
 
     isoform_gene = read_isoform_genes(GTF_PATH)[expression.index]
     gene_cpm = expression.groupby(isoform_gene, sort=False).sum()
-    kept_genes = gene_cpm.index[(gene_cpm > MIN_CPM).mean(axis=1) >= MIN_FRACTION_SAMPLES]
-
-    kept = expression.loc[isoform_gene.isin(kept_genes)]
-    own_gene_cpm = gene_cpm.loc[isoform_gene[kept.index]].set_axis(kept.index)
-    mean_share = kept.div(own_gene_cpm.where(own_gene_cpm > 0)).mean(axis=1)
-    kept = kept.loc[mean_share >= MIN_SHARE]
+    kept_genes = expressed_genes(gene_cpm, MIN_CPM, MIN_FRACTION_SAMPLES)
+    kept = expression.loc[filter_isoforms(expression, isoform_gene, kept_genes, MIN_SHARE * 100).index]
     return kept, isoform_gene[kept.index]
 
 

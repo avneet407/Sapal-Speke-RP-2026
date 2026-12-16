@@ -40,6 +40,7 @@ ROOT_FOLDER = Path(__file__).resolve().parents[2]   # the Sapal-Speke-RP-2026 fo
 sys.path.insert(0, str(ROOT_FOLDER))                # so "from functions..." works from any folder
 
 from functions.data_loading.expression_data import load_matrix, read_isoform_genes, region_of, disease_of
+from functions.filtering.expression_filters import expressed_genes
 
 
 # --- Settings (change these, not the code below) ---------------------------
@@ -70,9 +71,8 @@ def load_adult_gene_cpm():
     df = df[[name for name in df.columns if "_Fetal_" not in name]]          # 49 -> 45 samples
     gene_cpm = df.groupby(read_isoform_genes(GTF_PATH)[df.index], sort=False).sum()
     if FILTER_LOW_EXPRESSION:
-        fraction_expressed = (gene_cpm > MIN_CPM).mean(axis=1)
         n_before = len(gene_cpm)
-        gene_cpm = gene_cpm[fraction_expressed >= MIN_FRACTION_SAMPLES]
+        gene_cpm = gene_cpm.loc[expressed_genes(gene_cpm, MIN_CPM, MIN_FRACTION_SAMPLES)]
         print(f"Expression filter (CPM > {MIN_CPM} in >= {MIN_FRACTION_SAMPLES:.0%} of samples): "
               f"kept {len(gene_cpm)} of {n_before} genes")
     return gene_cpm

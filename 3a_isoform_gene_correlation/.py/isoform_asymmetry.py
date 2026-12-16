@@ -59,6 +59,7 @@ ROOT_FOLDER = Path(__file__).resolve().parents[2]   # the Sapal-Speke-RP-2026 fo
 sys.path.insert(0, str(ROOT_FOLDER))                # so "from functions..." works from any folder
 
 from functions.data_loading.expression_data import load_matrix, read_isoform_genes, region_of
+from functions.filtering.expression_filters import expressed_genes, filter_isoforms
 from functions.partial_spearman.partial_spearman import partial_p_value, residuals
 from functions.spearman.spearman import correlate_columns
 
@@ -85,22 +86,15 @@ def main():
     gene_cpm = df.groupby(gene_of_isoform, sort=False).sum()
 
     # ---- 3. Expressed genes only ----
-    # (gene_cpm > MIN_CPM) is True/False per sample; .mean(axis=1) = fraction of samples that are True
-    fraction_expressed = (gene_cpm > MIN_CPM).mean(axis=1)
-    kept_genes = list(gene_cpm.index[fraction_expressed >= MIN_FRACTION_SAMPLES])
+    kept_genes = list(expressed_genes(gene_cpm, MIN_CPM, MIN_FRACTION_SAMPLES))
     print(f"Expression filter (CPM > {MIN_CPM} in >= {MIN_FRACTION_SAMPLES:.0%} of samples): "
           f"kept {len(kept_genes)} of {len(gene_cpm)} genes")
 
     # ---- 4. Isoforms that are at least MIN_SHARE of their gene on average ----
-    isoforms = df[gene_of_isoform.isin(kept_genes)]
-    isoform_gene = gene_of_isoform[isoforms.index]
-    # Each isoform's row divided by its gene's row; gene = 0 gives 0/0 = NaN, which .mean() skips
-    own_gene_cpm = gene_cpm.loc[isoform_gene].set_axis(isoforms.index)
-    share = (isoforms / own_gene_cpm.replace(0, np.nan)).mean(axis=1)
-    keep = share >= MIN_SHARE
-    print(f"Isoforms of these genes: kept {keep.sum()} of {len(isoforms)} "
+    share = filter_isoforms(df, gene_of_isoform, kept_genes, MIN_SHARE * 100) / 100   # % -> fraction
+    print(f"Isoforms of these genes: kept {len(share)} of {gene_of_isoform.isin(kept_genes).sum()} "
           f"(mean share >= {MIN_SHARE:.1%})")
-    isoforms, isoform_gene, share = isoforms[keep], isoform_gene[keep], share[keep]
+    isoforms, isoform_gene = df.loc[share.index], gene_of_isoform[share.index]
     gene_cpm = gene_cpm.loc[kept_genes]
     n_nonzero = (isoforms > 0).sum(axis=1)
     mean_cpm = isoforms.mean(axis=1)

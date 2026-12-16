@@ -7,12 +7,14 @@ needs to be copied or reparsed:
     python 5a_protein_sequence/submitting_to_InterPro.py submit MEF2C 1 2 --email you@example.org
     python 5a_protein_sequence/submitting_to_InterPro.py check
     python 5a_protein_sequence/submitting_to_InterPro.py check --watch --poll-interval 150
+    python 5a_protein_sequence/submitting_to_InterPro.py retry --watch
     python 5a_protein_sequence/submitting_to_InterPro.py export --gene MEF2C
     python 5a_protein_sequence/submitting_to_InterPro.py export
 
 Running without a subcommand starts an interactive prompt for submit, all,
-check, and export operations ("all" submits every gene passing the gene CPM and
-isoform share filters, via pipeline_submit.py --all-genes). Exports are saved automatically in
+check, retry, and export operations ("all" submits every gene passing the gene CPM and
+isoform share filters, via pipeline_submit.py --all-genes; "retry" puts every failed
+protein back in the queue and sends it). Exports are saved automatically in
 5a_protein_sequence/CSV as four linked tables, named
 interproscan_<gene|all_genes>_{proteins,matches,signatures,entries}.csv
 (see "Condensed CSV export" below; read_condensed_export joins them back).
@@ -60,6 +62,7 @@ DEFAULT_DB_PATH = (
 EXPORT_FOLDER = Path(__file__).resolve().parent / "CSV"
 API_BASE_URL = "https://www.ebi.ac.uk/Tools/services/rest/iprscan6"
 API_MAX_JOBS = 30
+REQUEST_TIMEOUT_SECONDS = 180.0   # how long to wait for each EBI reply (used by the menu and commands)
 
 ACTIVE_STATUSES = {
     "RUNNING",
@@ -79,13 +82,15 @@ class InterProConfig:
     max_active_jobs: int = API_MAX_JOBS
     submission_delay_seconds: float = 1.0
     poll_interval_seconds: float = 150.0
-    request_timeout_seconds: float = 60.0
+    request_timeout_seconds: float = REQUEST_TIMEOUT_SECONDS
     retry_attempts: int = 3
     retry_backoff_seconds: float = 2.0
     stale_submission_seconds: float = 300.0
     # A SUBMISSION_UNKNOWN job (no job ID came back, e.g. EBI dropped the connection)
     # is re-queued automatically until it has been tried this many times, then FAILED
     max_submission_attempts: int = 3
+    # Unconfirmed submissions in a row before a pass stops sending (EBI is probably down)
+    max_consecutive_unconfirmed: int = 3
 
     def __post_init__(self) -> None:
         if not 1 <= self.max_active_jobs <= API_MAX_JOBS:
@@ -100,6 +105,8 @@ class InterProConfig:
             raise ValueError("retry_attempts must be at least 1")
         if self.max_submission_attempts < 1:
             raise ValueError("max_submission_attempts must be at least 1")
+        if self.max_consecutive_unconfirmed < 1:
+            raise ValueError("max_consecutive_unconfirmed must be at least 1")
         if self.retry_backoff_seconds < 0 or self.stale_submission_seconds <= 0:
             raise ValueError("retry_backoff_seconds must be non-negative and stale timeout positive")
 
@@ -522,6 +529,50 @@ def submit_sequences(
     }
 
 
+def _failed_jobs(connection: sqlite3.Connection) -> list[sqlite3.Row]:
+    """The latest job of every protein whose latest job failed (or expired at EBI) and that
+    has no finished job."""
+    placeholders = ",".join("?" for _ in RETRYABLE_STATUSES)
+    return connection.execute(
+        f"""
+        SELECT sequence_hash, email FROM jobs
+        WHERE id IN (SELECT MAX(id) FROM jobs GROUP BY sequence_hash)
+            AND status IN ({placeholders})
+            AND sequence_hash NOT IN (
+                SELECT sequence_hash FROM jobs WHERE status = 'FINISHED'
+            )
+        ORDER BY id
+        """,
+        tuple(RETRYABLE_STATUSES),
+    ).fetchall()
+
+
+def count_failed(db_path: str | Path = DEFAULT_DB_PATH) -> int:
+    """Number of proteins that requeue_failed would put back in the queue."""
+    initialize_database(db_path)
+    with _database(db_path) as connection:
+        return len(_failed_jobs(connection))
+
+
+def requeue_failed(db_path: str | Path = DEFAULT_DB_PATH) -> int:
+    """Queue a new job for every failed protein and return how many. Nothing is sent here:
+    check_jobs sends them. The failed jobs stay in the database as a record, and the new
+    jobs start again at attempt 1, so each gets its full number of submission attempts."""
+    initialize_database(db_path)
+    now = _utc_now()
+    with _database(db_path) as connection:
+        connection.execute("BEGIN IMMEDIATE")
+        failed = _failed_jobs(connection)
+        connection.executemany(
+            """
+            INSERT INTO jobs(sequence_hash, status, attempt, email, created_at, updated_at)
+            VALUES (?, 'QUEUED', 1, ?, ?, ?)
+            """,
+            [(job["sequence_hash"], job["email"], now, now) for job in failed],
+        )
+    return len(failed)
+
+
 def _requeue_unknown_submissions(
     connection: sqlite3.Connection, config: InterProConfig
 ) -> None:
@@ -565,7 +616,7 @@ def _requeue_unknown_submissions(
             )
             LOGGER.error(
                 "Job %s gave up after %d submission attempts; marked FAILED "
-                "(retry with --retry-failed)",
+                "(send again with the retry option)",
                 job["id"],
                 config.max_submission_attempts,
             )
@@ -579,7 +630,10 @@ def _dispatch_queued(
     """Top up to max_active_jobs: submit as many queued jobs as there are free slots.
 
     Every ACTIVE_STATUSES job (including ones whose submission or status is uncertain)
-    takes a slot, so the number of jobs at EBI never exceeds max_active_jobs."""
+    takes a slot, so the number of jobs at EBI never exceeds max_active_jobs.
+
+    A submission EBI does not confirm is skipped and retried on a later pass; after
+    max_consecutive_unconfirmed in a row, the rest go back in the queue."""
     initialize_database(db_path)
     with _database(db_path) as connection:
         connection.execute("BEGIN IMMEDIATE")
@@ -625,6 +679,7 @@ def _dispatch_queued(
             queued_jobs.append((row, sequence_name, job_name))
 
     submitted: list[str] = []
+    unconfirmed_in_a_row = 0
     for index, (row, sequence_name, job_name) in enumerate(queued_jobs):
         try:
             job_id = client.submit(
@@ -660,7 +715,8 @@ def _dispatch_queued(
                 status,
                 error,
             )
-            if error.submission_uncertain:
+            unconfirmed_in_a_row = unconfirmed_in_a_row + 1 if error.submission_uncertain else 0
+            if unconfirmed_in_a_row >= config.max_consecutive_unconfirmed:
                 # Stop this batch (EBI is struggling), but return the jobs not yet
                 # tried to the queue: left as SUBMITTING they would later count as
                 # failed submission attempts without ever having been sent
@@ -677,6 +733,7 @@ def _dispatch_queued(
                 break
             continue
 
+        unconfirmed_in_a_row = 0
         submitted_at = _utc_now()
         with _database(db_path) as connection:
             connection.execute(
@@ -1943,15 +2000,15 @@ def _interactive_input(prompt: str) -> str | None:
 def _run_interactive() -> int:
     print(
         "InterProScan workflow: submit sequences, submit all filtered genes, check jobs, "
-        "or export annotations."
+        "retry failed proteins, or export annotations."
     )
     while True:
-        command = _interactive_input("Action [submit/all/check/export, or q to quit]: ")
+        command = _interactive_input("Action [submit/all/check/retry/export, or q to quit]: ")
         if command is None or command.casefold() in {"", "q", "quit", "exit"}:
             return 0
         command = command.casefold()
-        if command not in {"submit", "all", "check", "export"}:
-            print("Choose submit, all, check, export, or q to quit.")
+        if command not in {"submit", "all", "check", "retry", "export"}:
+            print("Choose submit, all, check, retry, export, or q to quit.")
             continue
 
         if command == "all":
@@ -1964,6 +2021,23 @@ def _run_interactive() -> int:
                 return 0
             if confirm.casefold() in {"y", "yes"}:
                 result = pipeline_submit.main(["--all-genes"])
+                if result:
+                    return result
+            continue
+
+        if command == "retry":
+            n_failed = count_failed()
+            if n_failed == 0:
+                print("No failed proteins to retry.")
+                continue
+            confirm = _interactive_input(
+                f"Send all {n_failed} failed proteins again, and keep checking until "
+                "they finish? [y/N]: "
+            )
+            if confirm is None:
+                return 0
+            if confirm.casefold() in {"y", "yes"}:
+                result = main(["retry", "--watch"])
                 if result:
                     return result
             continue
@@ -2065,17 +2139,20 @@ def main(argv: list[str] | None = None) -> int:
     submit_parser.add_argument("--max-active-jobs", type=int, default=API_MAX_JOBS)
     submit_parser.add_argument("--submission-delay", type=float, default=1.0)
     submit_parser.add_argument("--poll-interval", type=float, default=150.0)
-    submit_parser.add_argument("--request-timeout", type=float, default=60.0)
+    submit_parser.add_argument("--request-timeout", type=float, default=REQUEST_TIMEOUT_SECONDS)
 
-    check_parser = subparsers.add_parser(
-        "check", help="Check saved job IDs and retrieve completed results"
-    )
-    check_parser.add_argument("--db", type=Path, default=DEFAULT_DB_PATH)
-    check_parser.add_argument("--watch", action="store_true")
-    check_parser.add_argument("--max-active-jobs", type=int, default=API_MAX_JOBS)
-    check_parser.add_argument("--submission-delay", type=float, default=1.0)
-    check_parser.add_argument("--poll-interval", type=float, default=150.0)
-    check_parser.add_argument("--request-timeout", type=float, default=60.0)
+    # "check" and "retry" take the same options; retry re-queues the failed proteins first
+    for name, help_text in (
+        ("check", "Check saved job IDs and retrieve completed results"),
+        ("retry", "Send every failed protein again, then do the same as check"),
+    ):
+        command_parser = subparsers.add_parser(name, help=help_text)
+        command_parser.add_argument("--db", type=Path, default=DEFAULT_DB_PATH)
+        command_parser.add_argument("--watch", action="store_true")
+        command_parser.add_argument("--max-active-jobs", type=int, default=API_MAX_JOBS)
+        command_parser.add_argument("--submission-delay", type=float, default=1.0)
+        command_parser.add_argument("--poll-interval", type=float, default=150.0)
+        command_parser.add_argument("--request-timeout", type=float, default=REQUEST_TIMEOUT_SECONDS)
 
     export_parser = subparsers.add_parser(
         "export", help="Export annotations to the project's CSV folder"
@@ -2121,7 +2198,9 @@ def main(argv: list[str] | None = None) -> int:
         print(f"Job database: {args.db}")
         return 0
 
-    if args.command == "check":
+    if args.command in {"check", "retry"}:
+        if args.command == "retry":
+            print(f"Failed proteins put back in the queue: {requeue_failed(args.db)}")
         counts = check_jobs(
             db_path=args.db,
             config=_config_from_args(args),

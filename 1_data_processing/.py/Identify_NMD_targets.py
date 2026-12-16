@@ -44,6 +44,7 @@ sys.path.insert(0, str(ROOT_FOLDER))                # so "from functions..." wor
 
 from functions.data_loading.expression_data import load_matrix, mean_isoform_share, rank_isoforms_by_share
 from functions.data_loading.nmd_predictions import NMD_PREDICTIONS_PATH
+from functions.filtering.expression_filters import expressed_genes, filter_isoforms
 from functions.nmd.nmdetective_b import VERDICTS, predict_nmd, transcript_features
 from describe_data import isoform_category          # SQANTI category from the isoform ID
 from isoform_visualisation import read_gtf           # transcript -> exons, CDS, strand, gene
@@ -118,7 +119,7 @@ def add_analysis_filter(table, transcripts):
     matrix = matrix[[name for name in matrix.columns if "_Fetal_" not in name]]
     isoform_gene = pd.Series({t: info["gene_name"] for t, info in transcripts.items()})
     gene_cpm = matrix.groupby(isoform_gene.reindex(matrix.index), sort=False).sum()
-    kept_genes = set(gene_cpm.index[(gene_cpm > MIN_CPM).mean(axis=1) >= MIN_FRACTION_SAMPLES])
+    kept_genes = expressed_genes(gene_cpm, MIN_CPM, MIN_FRACTION_SAMPLES)
     mean_share = mean_isoform_share(matrix, isoform_gene)
 
     # Isoform numbers: all of a gene's isoforms in GTF order, ranked by mean share (shared function)
@@ -129,8 +130,8 @@ def add_analysis_filter(table, transcripts):
 
     table["mean_share_pct"] = table["transcript_id"].map(mean_share)
     table["isoform_number"] = table["transcript_id"].map(isoform_number)
-    table["in_analysis_filter"] = (table["gene_name"].isin(kept_genes)
-                                   & (table["mean_share_pct"] >= MIN_SHARE_PCT))
+    kept_isoforms = filter_isoforms(matrix, isoform_gene, kept_genes, MIN_SHARE_PCT).index
+    table["in_analysis_filter"] = table["transcript_id"].isin(kept_isoforms)
     print(f"Analysis filter: {len(kept_genes)} genes (CPM > {MIN_CPM} in >= {MIN_FRACTION_SAMPLES:.0%} "
           f"of adult samples), {table['in_analysis_filter'].sum():,} isoforms with mean share >= "
           f"{MIN_SHARE_PCT}%")

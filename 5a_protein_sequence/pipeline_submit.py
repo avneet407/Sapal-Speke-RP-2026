@@ -38,9 +38,9 @@ sys.path.insert(0, str(ROOT_FOLDER))
 
 from functions.data_loading.expression_data import (  # noqa: E402
     load_matrix,
-    mean_isoform_share,
     read_isoform_genes,
 )
+from functions.filtering.expression_filters import expressed_genes, filter_isoforms  # noqa: E402
 from identify_protein_seq import (  # noqa: E402
     _read_fasta,
     _translate_dna_to_protein,
@@ -114,9 +114,8 @@ def filtered_isoforms() -> dict[str, set[str]]:
     expression = expression[[sample for sample in expression.columns if "_Fetal_" not in sample]]
     isoform_gene = read_isoform_genes(GTF_PATH)[expression.index]
     gene_cpm = expression.groupby(isoform_gene, sort=False).sum()
-    kept_genes = gene_cpm.index[(gene_cpm > MIN_CPM).mean(axis=1) >= MIN_FRACTION_SAMPLES]
-    share = mean_isoform_share(expression, isoform_gene)
-    kept = isoform_gene[isoform_gene.isin(kept_genes) & (share >= MIN_SHARE_PCT)]
+    kept_genes = expressed_genes(gene_cpm, MIN_CPM, MIN_FRACTION_SAMPLES)
+    kept = isoform_gene[filter_isoforms(expression, isoform_gene, kept_genes, MIN_SHARE_PCT).index]
     return kept.groupby(kept).apply(lambda isoforms: set(isoforms.index)).to_dict()
 
 

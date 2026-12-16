@@ -54,6 +54,7 @@ ROOT_FOLDER = Path(__file__).resolve().parents[2]   # the Sapal-Speke-RP-2026 fo
 sys.path.insert(0, str(ROOT_FOLDER))                # so "from functions..." works from any folder
 
 from functions.data_loading.expression_data import load_matrix, read_isoform_genes, region_of, disease_of
+from functions.filtering.expression_filters import expressed_genes
 from functions.graphs.partial_effect import plot_partial_effect
 from functions.partial_spearman.partial_spearman import ranks_within_group, partial_p_value
 
@@ -138,10 +139,8 @@ def main():
 
     # ---- 2b. Drop low-expressed genes (turn off with FILTER_LOW_EXPRESSION = False) ----
     if FILTER_LOW_EXPRESSION:
-        # (gene_cpm > MIN_CPM) is True/False per sample; .mean(axis=1) = fraction of samples that are True
-        fraction_expressed = (gene_cpm > MIN_CPM).mean(axis=1)
         n_before = len(gene_cpm)
-        gene_cpm = gene_cpm[fraction_expressed >= MIN_FRACTION_SAMPLES]
+        gene_cpm = gene_cpm.loc[expressed_genes(gene_cpm, MIN_CPM, MIN_FRACTION_SAMPLES)]
         print(f"Expression filter (CPM > {MIN_CPM} in >= {MIN_FRACTION_SAMPLES:.0%} of samples): "
               f"kept {len(gene_cpm)} of {n_before} genes")
 
